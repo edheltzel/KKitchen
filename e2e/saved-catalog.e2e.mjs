@@ -72,9 +72,23 @@ try {
 
   await goto('/favorites/', exists(favorite(chicken.id)));
   compareNames('Family favorites show the latest title and the loved saved-only recipe', await Promise.all([text(favorite(chicken.id)), text(favorite(salad))]));
-  if (await text(favorite(salad))) {
-    await click(favorite(salad));
-    check('The saved-only Favorites card opens its recipe', await waitFor(`document.querySelector('h1')?.textContent.trim() === ${JSON.stringify(savedNames[1])}`));
+  for (const [id, index, label] of [
+    [chicken.id, 0, 'The renamed Favorites card opens the current recipe'],
+    [salad, 1, 'The saved-only Favorites card opens its recipe'],
+  ]) {
+    if (await text(favorite(id))) {
+      const link = JSON.stringify(favorite(id));
+      await ev(`document.querySelector(${link}).scrollIntoView({ block: 'center' })`);
+      const rect = await h.rect(favorite(id));
+      const point = { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2, button: 'left', clickCount: 1 };
+      await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...point });
+      await send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...point });
+      const title = await waitFor('location.pathname.startsWith("/recipe/") && document.readyState === "complete" && document.querySelector("h1")?.textContent.trim()');
+      check(label, title === savedNames[index], title);
+      await goto('/favorites/', exists(favorite(chicken.id)));
+    } else {
+      check(label, false, 'recipe missing from Favorites');
+    }
   }
   await goto('/week/', exists(name(0)));
   check('The already planned dinner keeps its place and takes its saved name', (await text(name(0))) === savedNames[0], await text(name(0)));
