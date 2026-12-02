@@ -140,7 +140,8 @@ try {
   await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
   await goto('/cook/example-1/#step-2');
   const d = await ev("(() => { const r = document.querySelector('#cook').getBoundingClientRect(); return { w: r.width, x: r.x, scroll: document.documentElement.scrollWidth, inner: innerWidth, tabs: !!document.querySelector('nav[aria-label=\"Main\"]') && !document.querySelector('nav[aria-label=\"Main\"]').hidden && document.querySelector('nav[aria-label=\"Main\"]').getBoundingClientRect().height > 0 }; })()");
-  check('desktop: a centred reading column, no sideways scroll, no tab bar', d.w <= 760 && d.w > 360 && Math.abs(d.x * 2 + d.w - d.inner) < 20 && d.scroll <= d.inner && !d.tabs, JSON.stringify(d));
+  const readingWidth = 1024 - 2 * 16; // Shared desktop shell minus its side padding.
+  check(`desktop: a centred ${readingWidth}px reading column, no sideways scroll, no tab bar`, d.w === readingWidth && Math.abs(d.x * 2 + d.w - d.inner) < 20 && d.scroll <= d.inner && !d.tabs, JSON.stringify(d));
   await tap(20, 400);
   check('desktop: empty space beside the column is not a tap zone', (await hash()) === '#step-2', await hash());
   await goto('/cook/example-1/#step-1');
