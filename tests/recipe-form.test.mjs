@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { createRecipeStore } from '../src/lib/recipe-store.ts';
 import { readRecipeEdit, recipeEditVersion } from '../src/lib/recipe-edit.ts';
@@ -7,14 +8,25 @@ import { readRecipeEdit, recipeEditVersion } from '../src/lib/recipe-edit.ts';
 // A bucket in memory, standing in for the RECIPES bucket the endpoint writes to.
 const memoryBucket = () => {
   const objects = new Map();
+  const etagOf = (value) => createHash('md5').update(typeof value === 'string' ? value : Buffer.from(value)).digest('hex');
   return {
     objects,
     async get(key) {
       const value = objects.get(key);
       return value === undefined ? null : { text: async () => value };
     },
-    async put(key, value) {
+    async head(key) {
+      return objects.has(key) ? { etag: etagOf(objects.get(key)) } : null;
+    },
+    async put(key, value, options) {
+      const match = options?.onlyIf?.etagMatches;
+      const absent = options?.onlyIf?.etagDoesNotMatch === '*';
+      const current = objects.get(key);
+      if ((absent && current !== undefined) || (match && (current === undefined || match !== etagOf(current)))) return null;
       objects.set(key, value);
+    },
+    async delete(key) {
+      objects.delete(key);
     },
     async list() {
       return { objects: [...objects.keys()].map((key) => ({ key })) };
@@ -50,16 +62,18 @@ test('a recipe saved with a photo stores the photo under photos/ and the list st
   const bucket = memoryBucket();
   const store = createRecipeStore(bucket);
   const saved = await store.save({ ...soup, photo });
-  assert.match(saved.photo, /^photos\/tomato-soup-\d+\.png$/);
+  assert.match(saved.photo, /^photos\/tomato-soup-[a-f0-9-]+\.png$/);
   assert.deepEqual(bucket.objects.get(saved.photo), photo.data);
   const read = (await store.list()).find((recipe) => recipe.id === 'tomato-soup');
   assert.equal(read.photo, saved.photo);
 });
 
 test('an edit without a new photo keeps the old one', async () => {
-  const store = createRecipeStore(memoryBucket());
+  const bucket = memoryBucket();
+  const store = createRecipeStore(bucket);
   const first = await store.save({ ...soup, photo });
-  await store.save({ ...soup, name: 'Red soup', previous: first, groups: first.groups, steps: first.steps });
+  const { etag } = await bucket.head(`${first.id}.md`);
+  await store.save({ ...soup, name: 'Red soup', previous: first, groups: first.groups, steps: first.steps }, etag);
   const read = (await store.list()).find((recipe) => recipe.id === first.id);
   assert.equal(read.photo, first.photo);
 });
@@ -153,6 +167,22 @@ test('a stale form cannot attach its step links to a newer version of the recipe
   await store.save({ id: previous.id, name: previous.name, minutes: previous.minutes, meal: previous.meal, previous, ...await readRecipeEdit(previous, edit) });
   const current = (await store.list()).find((recipe) => recipe.id === previous.id);
   await assert.rejects(readRecipeEdit(current, stale), /changed since you opened it/);
+});
+
+test('a save that loses a recipe write conflict leaves the winning recipe and photo intact', async () => {
+  const bucket = memoryBucket();
+  const store = createRecipeStore(bucket);
+  const previous = (await store.list()).find((recipe) => recipe.id === 'fried-chicken');
+  const edit = { id: previous.id, name: previous.name, minutes: previous.minutes, meal: previous.meal, previous, groups: previous.groups, steps: previous.steps };
+  await store.save({ ...edit, name: 'Fried Chicken, first save' });
+  await assert.rejects(store.save({ ...edit, name: 'Fried Chicken, stale first save' }), /changed since you opened it/);
+  const { etag } = await bucket.head(`${previous.id}.md`);
+  const winner = await store.save({ ...edit, name: 'Fried Chicken, with photo', photo }, etag);
+  await assert.rejects(store.save({ ...edit, name: 'Fried Chicken, stale photo', photo }, etag), /changed since you opened it/);
+  const saved = (await store.list()).find((recipe) => recipe.id === previous.id);
+  assert.equal(saved.name, 'Fried Chicken, with photo');
+  assert.equal(saved.photo, winner.photo);
+  assert.deepEqual([...bucket.objects.keys()].filter((key) => key.startsWith('photos/')), [winner.photo]);
 });
 
 test('a recipe with no ingredient is rejected', async () => {

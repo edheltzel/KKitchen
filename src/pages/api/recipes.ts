@@ -26,12 +26,16 @@ export const POST: APIRoute = async ({ request, locals }) => {
     const text = (name: string) => String(form.get(name) ?? '');
     const id = text('id');
     const store = createRecipeStore(bucket);
+    // Read the write token first so a save between this read and list() cannot be overwritten.
+    const etag = (await bucket.head(`${id}.md`))?.etag;
     const existing = (await store.list()).find((recipe) => recipe.id === id);
-    if (!existing && form.has('version')) throw new RecipeRejected('This recipe is no longer available to edit.');
+    const editing = form.has('version');
+    if (!existing && editing) throw new RecipeRejected('This recipe is no longer available to edit.');
+    if (existing && !editing) throw new RecipeRejected('A recipe already uses this ID. Please choose a different ID.');
     const input = { id, name: text('name'), minutes: Number(text('minutes')) || 0, meal: text('meal'), photo: await photoOf(form.get('photo')) };
     const recipe = await store.save(existing
       ? { ...input, previous: existing, ...await readRecipeEdit(existing, form) }
-      : { ...input, ingredients: text('ingredients'), method: text('method') });
+      : { ...input, ingredients: text('ingredients'), method: text('method') }, etag);
       await ensureRecipe(env.DB, recipe.id);
     const known = (await createRecipeStore(bucket).list()).some((item) => item.id === recipe.id && item === existing);
     const location = known ? `/recipe/${recipe.id}/` : `/recipe/saved/${recipe.id}/`;

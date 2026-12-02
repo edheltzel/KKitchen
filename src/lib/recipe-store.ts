@@ -88,7 +88,9 @@ const fileFor = (recipe: ExampleRecipe): string => {
 
 export interface RecipeBucket {
   get(key: string): Promise<{ text(): Promise<string> } | null>;
-  put(key: string, value: string | ArrayBuffer, options?: { httpMetadata: { contentType: string } }): Promise<unknown>;
+  head(key: string): Promise<{ etag: string } | null>;
+  put(key: string, value: string | ArrayBuffer, options?: { httpMetadata?: { contentType: string }; onlyIf?: { etagMatches?: string; etagDoesNotMatch?: string } }): Promise<unknown>;
+  delete(key: string): Promise<void>;
   list(options?: { cursor?: string }): Promise<{ objects: { key: string }[]; truncated?: boolean; cursor?: string }>;
 }
 
@@ -131,17 +133,20 @@ export const createRecipeStore = (bucket: RecipeBucket) => ({
     const ids = new Set([...seeded.map((recipe) => recipe.id), ...saved.keys()]);
     return [...ids].map((id) => saved.get(id) ?? seeded.find((recipe) => recipe.id === id)!);
   },
-  async save(input: RecipeInput): Promise<ExampleRecipe> {
+  async save(input: RecipeInput, etag?: string): Promise<ExampleRecipe> {
     const checked = checkRecipe(input);
     const photo = input.photo;
-    if (!photo) {
-      await bucket.put(`${checked.id}.md`, fileFor(checked));
-      return checked;
+    const photoKey = photo && `photos/${checked.id}-${crypto.randomUUID()}.${checkPhoto(photo)}`;
+    if (photo && photoKey) await bucket.put(photoKey, photo.data, { httpMetadata: { contentType: photo.type } });
+    const recipe = photoKey ? { ...checked, photo: photoKey } : checked;
+    const onlyIf = etag === undefined ? { etagDoesNotMatch: '*' } : { etagMatches: etag };
+    const written = await bucket.put(`${recipe.id}.md`, fileFor(recipe), { onlyIf });
+    if (written === null) {
+      if (photoKey) await bucket.delete(photoKey);
+      throw new RecipeRejected(input.previous
+        ? 'This recipe changed since you opened it. Reopen the editor and try again.'
+        : 'A recipe already uses this ID. Please choose a different ID.');
     }
-    const key = `photos/${checked.id}-${Date.now()}.${checkPhoto(photo)}`;
-    await bucket.put(key, photo.data, { httpMetadata: { contentType: photo.type } });
-    const recipe = { ...checked, photo: key };
-    await bucket.put(`${recipe.id}.md`, fileFor(recipe));
     return recipe;
   },
 });
