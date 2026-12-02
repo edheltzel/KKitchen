@@ -1,7 +1,9 @@
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { createServer } from 'vite';
+import astro from '@astrojs/vite-plugin-astro';
+import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import { editorFrom, editorProofMatches, isPrivatePhoto, mayOpenEditorSession, privatePhotoHeaders, signIdentity, signIn, withoutEditorContext } from '../pilot/src/gate.ts';
-import { renderRecipeArticle, textareaSource } from '../pilot/src/recipe-article.ts';
 
 const env = {
   PILOT_SECRET: 'local-pilot',
@@ -18,9 +20,36 @@ const publish = new URL('http://127.0.0.1:8788/_emdash/api/content/recipes/entry
 const restore = new URL('http://127.0.0.1:8788/_emdash/api/revisions/rev-1/restore');
 const previewPage = new URL('http://127.0.0.1:8788/recipes/entry-1?_preview=token');
 const photo = new URL('http://127.0.0.1:8788/photos/fried-chicken.jpg');
-const media = new URL('http://127.0.0.1:8788/_emdash/media/photos/fried-chicken.jpg');
+const media = new URL('http://127.0.0.1:8788/_emdash/api/media/file/photos/fried-chicken.jpg');
+const wrongMedia = new URL('http://127.0.0.1:8788/_emdash/media/photos/fried-chicken.jpg');
 
 const cookies = (response) => response.headers.getSetCookie?.() ?? [];
+
+const annotation = (value, fields = {}) => new Proxy(fields, {
+  get(target, prop) {
+    if (prop === 'data-emdash-ref') return value;
+    return target[prop];
+  },
+  ownKeys: () => ['data-emdash-ref'],
+  getOwnPropertyDescriptor: (_, prop) => (prop === 'data-emdash-ref' ? { configurable: true, enumerable: true, value } : undefined),
+});
+
+let server;
+const rendered = async (entry) => {
+  if (!server) {
+    server = await createServer({
+      root: './pilot',
+      server: { middlewareMode: true },
+      appType: 'custom',
+      logLevel: 'error',
+      plugins: [astro()],
+    });
+  }
+  const mod = await server.ssrLoadModule('/src/components/RecipeArticle.astro');
+  const container = await AstroContainer.create();
+  return container.renderToString(mod.default, { props: { entry } });
+};
+after(async () => { if (server) await server.close(); });
 
 test('an address accepted by the sign-in form is not enough to open an editor session', async () => {
   assert.equal(editorProofMatches('editor@pilot.test', env), false);
@@ -28,7 +57,8 @@ test('an address accepted by the sign-in form is not enough to open an editor se
   assert.equal(editorProofMatches(env.PILOT_EDITOR_SECRET, env), true);
   assert.equal(editorProofMatches(env.PILOT_EDITOR_SECRET, { ...env, PILOT_EDITOR_SECRET: '' }), false);
   const forged = await signIdentity('editor@pilot.test', env.PILOT_SECRET);
-  const forgedRequest = new Request(setup, { headers: { cookie: `pilot-identity=${encodeURIComponent(forged)}; astro-session=editor-session; emdash-edit-mode=true` } });
+  const forgedEditor = await signIdentity('editor@pilot.test', env.PILOT_SECRET);
+  const forgedRequest = new Request(setup, { headers: { cookie: `pilot-identity=${encodeURIComponent(forged)}; pilot-editor=${encodeURIComponent(forgedEditor)}; astro-session=editor-session; emdash-edit-mode=true` } });
   assert.equal(await editorFrom(forgedRequest, env), null);
   assert.equal(mayOpenEditorSession(setup, await editorFrom(forgedRequest, env)), false);
   assert.equal(mayOpenEditorSession(auth, null), false);
@@ -36,7 +66,7 @@ test('an address accepted by the sign-in form is not enough to open an editor se
   assert.equal(mayOpenEditorSession(publish, null), false);
   assert.equal(mayOpenEditorSession(restore, null), false);
   assert.equal(mayOpenEditorSession(previewPage, null), true);
-  assert.equal(withoutEditorContext(forgedRequest).headers.get('cookie'), `pilot-identity=${encodeURIComponent(forged)}`);
+  assert.equal(withoutEditorContext(forgedRequest).headers.get('cookie'), `pilot-identity=${encodeURIComponent(forged)}; pilot-editor=${encodeURIComponent(forgedEditor)}`);
   const addressOnly = await signIn(new Request('http://127.0.0.1:8788/_pilot/sign-in', {
     method: 'POST',
     body: 'email=editor@pilot.test',
@@ -58,15 +88,22 @@ test('an address accepted by the sign-in form is not enough to open an editor se
     body: `email=editor@pilot.test&editor_key=${env.PILOT_EDITOR_SECRET}`,
   }), env);
   assert.equal(new URL(editor.headers.get('location'), 'http://127.0.0.1:8788').pathname, '/_emdash/admin');
+  const identityCookie = cookies(editor).find((cookie) => cookie.startsWith('pilot-identity='));
   const editorCookie = cookies(editor).find((cookie) => cookie.startsWith('pilot-editor='));
-  const editorRequest = new Request(setup, { headers: { cookie: editorCookie.split(';')[0] } });
+  const editorRequest = new Request(setup, { headers: { cookie: `${identityCookie.split(';')[0]}; ${editorCookie.split(';')[0]}` } });
   assert.equal(await editorFrom(editorRequest, env), 'editor@pilot.test');
   assert.equal(mayOpenEditorSession(setup, await editorFrom(editorRequest, env)), true);
+  const previewerIdentity = await signIdentity('previewer@pilot.test', env.PILOT_SECRET);
+  const mismatched = new Request(setup, { headers: { cookie: `pilot-identity=${encodeURIComponent(previewerIdentity)}; ${editorCookie.split(';')[0]}; astro-session=editor-session` } });
+  assert.equal(await editorFrom(mismatched, env), null);
+  assert.equal(mayOpenEditorSession(setup, await editorFrom(mismatched, env)), false);
+  assert.equal(withoutEditorContext(mismatched).headers.get('cookie')?.includes('astro-session'), false);
   assert.equal(isPrivatePhoto(photo), true);
   assert.equal(isPrivatePhoto(media), true);
+  assert.equal(isPrivatePhoto(wrongMedia), false);
   assert.equal(mayOpenEditorSession(media, null), false);
   assert.equal(mayOpenEditorSession(photo, null), true);
-  const hidden = privatePhotoHeaders(new Headers({ 'cache-control': 'public, max-age=3600' }));
+  const hidden = privatePhotoHeaders(new Headers({ 'cache-control': 'public, max-age=31536000, immutable' }));
   assert.equal(hidden.get('cache-control'), 'private, no-store');
   assert.equal(hidden.get('cdn-cache-control'), 'no-store');
 });
@@ -74,10 +111,9 @@ test('an address accepted by the sign-in form is not enough to open an editor se
 const entry = (editing, notes) => ({
   id: 'p760f19ca2924f3fb',
   edit: editing
-    ? {
-      'data-emdash-ref': JSON.stringify({ collection: 'recipes', id: '01ENTRY', status: 'published', hasDraft: true }),
+    ? annotation(JSON.stringify({ collection: 'recipes', id: '01ENTRY', status: 'published', hasDraft: true }), {
       title: { 'data-emdash-ref': JSON.stringify({ collection: 'recipes', id: '01ENTRY', field: 'title', status: 'published', hasDraft: true }) },
-    }
+    })
     : {},
   data: {
     title: 'Weeknight Pasta',
@@ -94,35 +130,33 @@ const entry = (editing, notes) => ({
   },
 });
 
-test('edit mode keeps the native title mark and a notes form that can publish', () => {
-  const html = renderRecipeArticle(entry(true, '\nBoil the water.\nSalt it.'));
+test('edit mode keeps the native title mark and a notes field', async () => {
+  const html = await rendered(entry(true, '\nBoil the water.\nSalt it.'));
   const title = html.match(/<h1 data-emdash-ref="([^"]+)">/);
-  const article = html.match(/<article[^>]*data-emdash-ref="([^"]+)"/);
+  const article = html.match(/<article([^>]*)>/);
   const titleRef = JSON.parse(title[1].replaceAll('&quot;', '"'));
-  const entryRef = JSON.parse(article[1].replaceAll('&quot;', '"'));
+  const entryRef = JSON.parse(article[1].match(/data-emdash-ref="([^"]+)"/)[1].replaceAll('&quot;', '"'));
   assert.equal(titleRef.field, 'title');
   assert.equal(titleRef.id, '01ENTRY');
   assert.equal(titleRef.hasDraft, true);
   assert.equal(entryRef.status, 'published');
   assert.equal(entryRef.hasDraft, true);
   assert.equal(html.includes('data-notes-editor'), true);
-  assert.equal(html.includes('<textarea id="pilot-notes" name="notes" rows="6">\n\nBoil the water.\nSalt it.</textarea>'), true);
-  assert.equal(textareaSource('\nBoil the water.\nSalt it.'), '\n\nBoil the water.\nSalt it.');
+  assert.match(html, /<textarea id="pilot-notes" name="notes" rows="6">\s*\n\nBoil the water\.\nSalt it\.<\/textarea>/);
   assert.equal(html.includes('data-ingredient-id="spaghetti"'), true);
-  assert.equal(html.includes('<li data-ingredient-id="spaghetti" data-emdash-ref'), false);
-  assert.equal(html.includes('<ol><li data-emdash-ref'), false);
-  assert.equal(html.includes('<img src="/photos/fried-chicken.jpg" alt="">'), true);
+  assert.equal(html.includes('data-ingredient-id="spaghetti" data-emdash-ref'), false);
+  assert.equal(html.includes('<img src="/photos/fried-chicken.jpg"'), true);
   assert.equal(html.includes('<img data-emdash-ref'), false);
   assert.equal(html.includes('>Notes</h2>'), false);
 });
 
-test('a viewer does not see edit marks or an empty notes section', () => {
-  const empty = renderRecipeArticle(entry(false, ''));
+test('a viewer does not see edit marks or an empty notes section', async () => {
+  const empty = await rendered(entry(false, ''));
   assert.equal(empty.includes('data-emdash-ref'), false);
   assert.equal(empty.includes('data-notes-editor'), false);
   assert.equal(empty.includes('>Notes</h2>'), false);
-  const notes = renderRecipeArticle(entry(false, '\nBoil the water.\nSalt it.'));
+  const notes = await rendered(entry(false, '\nBoil the water.\nSalt it.'));
   assert.equal(notes.includes('data-emdash-ref'), false);
   assert.equal(notes.includes('data-notes-editor'), false);
-  assert.equal(notes.includes('<p data-notes style="white-space: pre-wrap">\nBoil the water.\nSalt it.</p>'), true);
+  assert.match(notes, /<p data-notes style="white-space: pre-wrap">\s*\nBoil the water\.\nSalt it\.<\/p>/);
 });

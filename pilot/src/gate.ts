@@ -37,7 +37,7 @@ export const mayOpenEditorSession = (url: URL, editor: string | null): boolean =
 };
 
 export const isPrivatePhoto = (url: URL): boolean =>
-  url.pathname.startsWith('/photos/') || url.pathname.startsWith('/_emdash/media');
+  url.pathname.startsWith('/photos/') || url.pathname.startsWith('/_emdash/api/media/file/');
 
 export const privatePhotoHeaders = (headers: Headers): Headers => {
   const next = new Headers(headers);
@@ -123,7 +123,9 @@ export const editorFrom = async (request: Request, env: PilotGateEnv): Promise<s
   if (!secret) return null;
   const token = cookieValue(request.headers.get('cookie'), 'pilot-editor');
   if (!token) return null;
-  return verifyToken(decodeURIComponent(token), secret, listed(env.PILOT_EDITORS));
+  const editor = await verifyToken(decodeURIComponent(token), secret, listed(env.PILOT_EDITORS));
+  const signedIn = await identityFrom(request, env);
+  return editor && signedIn === editor ? editor : null;
 };
 
 export const isSignIn = (url: URL, method: string): boolean =>

@@ -1,24 +1,12 @@
 ---
 export const prerender = false;
 import { getEmDashEntry } from 'emdash';
-import { renderRecipeArticle, type RecipeArticleEntry } from '../../recipe-article.ts';
+import RecipeArticle from '../../components/RecipeArticle.astro';
 
 const id = Astro.params.id ?? '';
 const { entry, isPreview, error } = await getEmDashEntry('recipes', id);
 if (error) throw error;
 if (!entry) return new Response('No recipe.', { status: 404, headers: { 'cache-control': 'private, no-store' } });
-const titleRef = entry.edit.title?.['data-emdash-ref'];
-const entryRef = entry.edit['data-emdash-ref'];
-const editing = typeof titleRef === 'string';
-const draftEntryId = editing ? (JSON.parse(titleRef) as { id: string }).id : '';
-const article = renderRecipeArticle({
-  id: entry.id,
-  edit: {
-    ...(typeof entryRef === 'string' ? { 'data-emdash-ref': entryRef } : {}),
-    ...(typeof titleRef === 'string' ? { title: { 'data-emdash-ref': titleRef } } : {}),
-  },
-  data: entry.data as RecipeArticleEntry['data'],
-});
 Astro.response.headers.set('cache-control', 'private, no-store');
 Astro.response.headers.set('cdn-cache-control', 'no-store');
 ---
@@ -33,35 +21,6 @@ Astro.response.headers.set('cdn-cache-control', 'no-store');
       form[data-notes-editor] textarea { width: 100%; box-sizing: border-box; }
     </style>
     {isPreview && <p data-preview="draft">Draft preview</p>}
-    <Fragment set:html={article} />
-    {editing && (
-      <script define:vars={{ draftEntryId }}>
-        const form = document.querySelector('[data-notes-editor]');
-        form.addEventListener('submit', (event) => {
-          event.preventDefault();
-          const notes = String(new FormData(form).get('notes') ?? '');
-          const status = form.querySelector('[data-notes-status]');
-          status.textContent = 'Saving draft';
-          const done = fetch('/_emdash/api/content/recipes/' + encodeURIComponent(draftEntryId), {
-            method: 'PUT',
-            credentials: 'same-origin',
-            headers: { 'content-type': 'application/json', 'x-emdash-request': '1' },
-            body: JSON.stringify({ data: { notes } }),
-          }).then((response) => {
-            const saved = response.ok;
-            status.textContent = saved ? 'Draft saved' : 'Draft was not saved';
-            document.dispatchEvent(new CustomEvent('emdash:save', { detail: { state: saved ? 'saved' : 'error' } }));
-            if (saved) document.dispatchEvent(new CustomEvent('emdash:content-changed', { detail: { collection: 'recipes', id: draftEntryId } }));
-            return saved;
-          }).catch(() => {
-            status.textContent = 'Draft was not saved';
-            document.dispatchEvent(new CustomEvent('emdash:save', { detail: { state: 'error' } }));
-            return false;
-          });
-          document.dispatchEvent(new CustomEvent('emdash:save', { detail: { state: 'saving' } }));
-          document.dispatchEvent(new CustomEvent('emdash:save-pending', { detail: { done } }));
-        });
-      </script>
-    )}
+    <RecipeArticle entry={entry} />
   </body>
 </html>
