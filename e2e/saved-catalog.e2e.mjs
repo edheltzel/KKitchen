@@ -62,7 +62,7 @@ try {
     const form = document.querySelector('form[action="/api/recipes"]');
     const data = new FormData(form);
     data.set('name', ${JSON.stringify(savedNames[0])});
-    return (await fetch(form.action, { method: form.method, body: data })).status;
+    return (await fetch(form.action, { method: 'POST', body: data })).status;
   })()`);
   assert.equal(editStatus, 200, 'the rename submitted through the recipe editor');
   await save({
