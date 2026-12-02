@@ -89,8 +89,14 @@ const verifyToken = async (token: string, secret: string, allow: Set<string>): P
   }
   if (!allow.has(email)) return null;
   const expected = await hmac(secret, email);
-  const actual = b64ToBytes(split[1]);
-  const wanted = b64ToBytes(expected);
+  let actual: Uint8Array;
+  let wanted: Uint8Array;
+  try {
+    actual = b64ToBytes(split[1]);
+    wanted = b64ToBytes(expected);
+  } catch {
+    return null;
+  }
   if (actual.length !== wanted.length) return null;
   let diff = 0;
   for (let i = 0; i < actual.length; i += 1) diff |= actual[i] ^ wanted[i];
@@ -112,18 +118,28 @@ const cookieValue = (header: string | null, name: string): string | null => {
   return null;
 };
 
+const decodedCookie = (header: string | null, name: string): string | null => {
+  const raw = cookieValue(header, name);
+  if (!raw) return null;
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return null;
+  }
+};
+
 export const identityFrom = async (request: Request, env: PilotGateEnv): Promise<string | null> => {
-  const token = cookieValue(request.headers.get('cookie'), 'pilot-identity');
+  const token = decodedCookie(request.headers.get('cookie'), 'pilot-identity');
   if (!token) return null;
-  return readIdentity(decodeURIComponent(token), env);
+  return readIdentity(token, env);
 };
 
 export const editorFrom = async (request: Request, env: PilotGateEnv): Promise<string | null> => {
   const secret = env.PILOT_EDITOR_SECRET;
   if (!secret) return null;
-  const token = cookieValue(request.headers.get('cookie'), 'pilot-editor');
+  const token = decodedCookie(request.headers.get('cookie'), 'pilot-editor');
   if (!token) return null;
-  const editor = await verifyToken(decodeURIComponent(token), secret, listed(env.PILOT_EDITORS));
+  const editor = await verifyToken(token, secret, listed(env.PILOT_EDITORS));
   const signedIn = await identityFrom(request, env);
   return editor && signedIn === editor ? editor : null;
 };

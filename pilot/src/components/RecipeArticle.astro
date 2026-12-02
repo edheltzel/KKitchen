@@ -19,7 +19,7 @@ const notesField = notes.startsWith('\n') ? `\n${notes}` : notes;
   <p>{payload.minutes} min · serves {payload.serves} · {payload.meal}</p>
   {!editing && notes.trim().length > 0 && <section><h2>Notes</h2><p data-notes style="white-space: pre-wrap">{notes}</p></section>}
   {editing && (
-    <form data-notes-editor>
+    <form data-notes-editor data-entry-id={draftEntryId}>
       <label for="pilot-notes">Notes</label>
       <textarea id="pilot-notes" name="notes" rows="6">{notesField}</textarea>
       <button type="submit">Save notes draft</button>
@@ -45,37 +45,9 @@ const notesField = notes.startsWith('\n') ? `\n${notes}` : notes;
   </section>
 </article>
 {editing && (
-  <script define:vars={{ draftEntryId }}>
+  <script>
+    import { bindNotesForm } from '../notes-save.ts';
     const form = document.querySelector('[data-notes-editor]');
-    const releases = [];
-    form.addEventListener('submit', (event) => {
-      event.preventDefault();
-      const notes = String(new FormData(form).get('notes') ?? '');
-      const status = form.querySelector('[data-notes-status]');
-      status.textContent = 'Saving draft';
-      // A failed save must stay unfinished. The toolbar otherwise publishes the older draft and reloads the page.
-      const done = new Promise((resolve) => { releases.push(resolve); });
-      fetch('/_emdash/api/content/recipes/' + encodeURIComponent(draftEntryId), {
-        method: 'PUT',
-        credentials: 'same-origin',
-        headers: { 'content-type': 'application/json', 'x-emdash-request': '1' },
-        body: JSON.stringify({ data: { notes } }),
-      }).then((response) => {
-        const saved = response.ok;
-        status.textContent = saved ? 'Draft saved' : 'Draft was not saved';
-        document.dispatchEvent(new CustomEvent('emdash:save', { detail: { state: saved ? 'saved' : 'error' } }));
-        if (saved) {
-          document.dispatchEvent(new CustomEvent('emdash:content-changed', { detail: { collection: 'recipes', id: draftEntryId } }));
-          releases.splice(0).forEach((release) => release());
-        }
-        return saved;
-      }).catch(() => {
-        status.textContent = 'Draft was not saved';
-        document.dispatchEvent(new CustomEvent('emdash:save', { detail: { state: 'error' } }));
-        return false;
-      });
-      document.dispatchEvent(new CustomEvent('emdash:save', { detail: { state: 'saving' } }));
-      document.dispatchEvent(new CustomEvent('emdash:save-pending', { detail: { done } }));
-    });
+    if (form instanceof HTMLFormElement) bindNotesForm(form);
   </script>
 )}

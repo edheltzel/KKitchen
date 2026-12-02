@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { createServer } from 'vite';
 import astro from '@astrojs/vite-plugin-astro';
 import { experimental_AstroContainer as AstroContainer } from 'astro/container';
-import { editorFrom, editorProofMatches, isPrivatePhoto, mayOpenEditorSession, privatePhotoHeaders, signIdentity, signIn, withoutEditorContext } from '../pilot/src/gate.ts';
+import { editorFrom, editorProofMatches, identityFrom, isPrivatePhoto, mayOpenEditorSession, privatePhotoHeaders, signIdentity, signIn, withoutEditorContext } from '../pilot/src/gate.ts';
+import { createNotesFlight } from '../pilot/src/notes-save.ts';
 
 const env = {
   PILOT_SECRET: 'local-pilot',
@@ -106,6 +107,12 @@ test('an address accepted by the sign-in form is not enough to open an editor se
   const hidden = privatePhotoHeaders(new Headers({ 'cache-control': 'public, max-age=31536000, immutable' }));
   assert.equal(hidden.get('cache-control'), 'private, no-store');
   assert.equal(hidden.get('cdn-cache-control'), 'no-store');
+  const broken = new Request(photo, { headers: { cookie: `pilot-identity=${encodeURIComponent(previewerIdentity)}; pilot-editor=%` } });
+  assert.equal(await identityFrom(broken, env), 'previewer@pilot.test');
+  assert.equal(await editorFrom(broken, env), null);
+  const badSignature = new Request(photo, { headers: { cookie: `pilot-identity=${encodeURIComponent(previewerIdentity)}; pilot-editor=${encodeURIComponent('abc.%%%')}` } });
+  assert.equal(await editorFrom(badSignature, env), null);
+  assert.equal(await identityFrom(badSignature, env), 'previewer@pilot.test');
 });
 
 const entry = (editing, notes) => ({
@@ -128,6 +135,36 @@ const entry = (editing, notes) => ({
     },
     photo_inventory: { key: 'photos/fried-chicken.jpg', migrated: true },
   },
+});
+
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+test('a newer notes save stays held when an earlier write is still running or fails', async () => {
+  const calls = [];
+  const waiting = [];
+  const flight = createNotesFlight((notes) => {
+    calls.push(notes);
+    return new Promise((resolve) => { waiting.push(resolve); });
+  });
+  let released = false;
+  flight.hold().then(() => { released = true; });
+  flight.submit('older draft');
+  flight.submit('newer draft');
+  await flush();
+  assert.deepEqual(calls, ['older draft']);
+  waiting.shift()(true);
+  await flush();
+  assert.equal(released, false);
+  assert.deepEqual(calls, ['older draft', 'newer draft']);
+  waiting.shift()(false);
+  await flush();
+  assert.equal(released, false);
+  flight.submit('retried draft');
+  await flush();
+  assert.deepEqual(calls, ['older draft', 'newer draft', 'retried draft']);
+  waiting.shift()(true);
+  await flight.hold();
+  assert.equal(released, true);
 });
 
 test('edit mode keeps the native title mark and a notes field', async () => {
