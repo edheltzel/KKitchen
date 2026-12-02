@@ -18,10 +18,7 @@ import {
 } from './browse-state';
 import { pageSession, phoneStorage } from './phone-storage';
 import { localCopy } from './import-local';
-import { mountRatings } from './ratings-ui';
-
-// The first time a signed-in phone still holds its own ratings or week, offer to copy them into the shared store.
-if (localCopy(phoneStorage()) && !sessionStorage.getItem('kk:import-declined')) location.assign('/import/');
+import { mountRatings, resolveSignedInPerson } from './ratings-ui';
 import { mountUndoSlot } from './undo-mount';
 import { mountPlanSheet } from "./plan-ui";
 
@@ -95,9 +92,8 @@ const cards = [...document.querySelectorAll<HTMLElement>('#recipe-grid article')
   return { el, data };
 });
 
-// The ratings buttons, picker, banner and Undo offer are drawn by ratings-ui.ts (shared with the recipe page).
 const slot = mountUndoSlot({ bar: $('#undo-bar'), stack: $('#bottom-stack'), text: $('#undo-text'), button: $('#undo-button') });
-const { controller } = mountRatings({ root: $('#recipe-grid'), cards: cards.map((c) => c.el), slot });
+let ratingsController: ReturnType<typeof mountRatings>['controller'] | undefined;
 mountPlanSheet({ cards: cards.map((c) => c.el), names: new Map(cards.map((c) => [c.el.dataset.id!, c.el.dataset.name!])), slot });
 
 let state: BrowseState = parseState(location.search, options);
@@ -112,8 +108,9 @@ const remember = () => {
 const restoreScroll = () => scrollTo(0, session.readScroll(here()));
 
 function render(): void {
-  const view = controller.view();
-  const matches = new Set(filterRecipes(cards.map((c) => c.data), state, view.ratings));
+  const view = ratingsController?.view();
+  const ratingsPaused = !view?.ratings;
+  const matches = new Set(filterRecipes(cards.map((c) => c.data), state, view?.ratings));
   for (const card of cards) card.el.hidden = !matches.has(card.data);
   count.textContent = matches.size === 1 ? '1 recipe' : `${matches.size} recipes`;
   empty.hidden = matches.size > 0;
@@ -149,7 +146,7 @@ function render(): void {
     }
     for (const chip of chipsRow.querySelectorAll<HTMLButtonElement>('button')) {
       const label = labels.get(`${chip.dataset.group}:${chip.dataset.value}`) ?? chip.dataset.value!;
-      const paused = chip.dataset.group === 'who' && view.unavailable; // ratings cannot be read, so this filter is not applied
+      const paused = chip.dataset.group === 'who' && ratingsPaused;
       chip.classList.toggle('kk-chip-paused', paused);
       if (paused) chip.dataset.paused = 'true';
       else delete chip.dataset.paused;
@@ -162,7 +159,9 @@ function render(): void {
   filtersCount.textContent = String(active);
   filtersCount.hidden = active === 0;
   filtersButton.setAttribute('aria-label', active > 0 ? `Filters, ${active} active` : 'Filters');
-  whoNote.textContent = view.unavailable ? 'Ratings unavailable: this filter is paused until they load.' : whoNoteText;
+  whoNote.textContent = view?.unavailable
+    ? 'Ratings unavailable: this filter is paused until they load.'
+    : ratingsPaused ? 'This filter is paused until ratings load.' : whoNoteText;
 }
 
 // replaceState everywhere: a tap or keystroke should not add a Back step, so Back leaves Recipes.
@@ -190,8 +189,6 @@ chipsRow.addEventListener('click', (event) => {
 });
 $('#clear-all').addEventListener('click', () => commit(emptyState()));
 
-controller.subscribe(render);
-
 // Normalise a hand-edited address once so every reload and shared link looks the same.
 history.replaceState(history.state, '', location.pathname + serializeState(state, options));
 render();
@@ -212,9 +209,33 @@ addEventListener('pageshow', (event) => {
   state = parseState(location.search, options);
   render();
   restoreScroll();
-  void controller.refresh();
+  if (ratingsController) void ratingsController.refresh();
+  else if (history.state?.kkImportOffered) void startRatings();
 });
 session.saveRecipesUrl(here());
 restoreScroll();
-// First load of the ratings; a shared "who" link only filters once they are in, so fix the scroll after.
-void controller.init().then(() => state.who.length > 0 && restoreScroll());
+
+const ratingsButtons = document.querySelectorAll<HTMLButtonElement>('button[data-me], #recipe-grid button[data-rating]');
+for (const button of ratingsButtons) button.disabled = true;
+const identity = resolveSignedInPerson();
+
+async function startRatings(): Promise<void> {
+  const signedIn = await identity;
+  if (ratingsController) return;
+  if (signedIn && !history.state?.kkImportOffered && !pageSession().getItem('kk:import-declined') && localCopy(phoneStorage())) {
+    // Back should dismiss this offer, even if the browser has to load this history entry again.
+    history.replaceState({ ...history.state, kkImportOffered: true }, '');
+    location.assign('/import/');
+    return;
+  }
+
+  for (const button of ratingsButtons) button.disabled = false;
+  const { controller } = mountRatings({ root: $('#recipe-grid'), cards: cards.map((c) => c.el), slot, signedIn });
+  ratingsController = controller;
+  controller.subscribe(render);
+  // A shared "who" link only filters once ratings are in, so fix the scroll after.
+  await controller.init();
+  if (state.who.length > 0) restoreScroll();
+}
+
+void startRatings();

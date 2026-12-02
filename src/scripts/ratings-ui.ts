@@ -10,16 +10,38 @@ import type { UndoOffer, createUndoSlot } from './undo-slot';
 
 const $ = <T extends HTMLElement>(selector: string): T => document.querySelector<T>(selector)!;
 
+const knownPerson = (value: unknown): Person | null => PEOPLE.find((person) => person === value) ?? null;
+
+function signedInPerson(): Person | null {
+  return knownPerson(/(?:^|;\s*)kk-person=([^;]*)/.exec(document.cookie)?.[1]);
+}
+
+/** The first visit to a prerendered page can skip the middleware that sets the identity cookie. */
+export async function resolveSignedInPerson(): Promise<Person | null> {
+  const signedIn = signedInPerson();
+  if (signedIn) return signedIn;
+  try {
+    const response = await fetch('/api/who', { cache: 'no-store' });
+    if (!response.ok) return null;
+    const { person }: { person?: unknown } = await response.json();
+    return knownPerson(person);
+  } catch {
+    return null;
+  }
+}
+
 /** `cards` are the elements with a data-id that hold a RatingBlock; clicks are handled once, on `root`. */
 export function mountRatings({
   root,
   cards: elements,
   slot,
   inlinePicker,
+  signedIn = signedInPerson(),
 }: {
   root: HTMLElement;
   cards: HTMLElement[];
   slot: ReturnType<typeof createUndoSlot>;
+  signedIn?: Person | null;
   /** When given, a rating tap with nobody picked opens this Ed / Kristina row in place, instead of scrolling to the bottom picker. */
   inlinePicker?: HTMLElement;
 }) {
@@ -34,16 +56,8 @@ export function mountRatings({
     lines: PEOPLE.map((person) => ({ person, el: el.querySelector<HTMLElement>(`[data-person="${person}"]`)! })),
   }));
 
-  // Ratings live in a local stand-in store (this phone's localStorage). The future shared store plugs in
-  // behind the same RatingsStore shape. Blocked storage reads as empty and refuses saves, which shows as
-  // "Ratings unavailable" rather than silently losing a tap.
   const storage = phoneStorage();
-  // A prerendered page cannot know who is signed in, so the page asks. The picker remains when nobody is.
-  const who = document.cookie.match(/(?:^|; )kk-person=([^;]+)/);
-  const signedIn = who ? decodeURIComponent(who[1]) : null;
-  const identity = signedIn === 'ed' || signedIn === 'kristina'
-    ? { get: () => signedIn, set: () => {} }
-    : createIdentity(storage);
+  const identity = signedIn ? { get: () => signedIn, set: () => {} } : createIdentity(storage);
   const sharedStore = {
     async load() {
       const response = await fetch('/api/ratings');
