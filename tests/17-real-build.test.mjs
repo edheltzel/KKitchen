@@ -315,6 +315,14 @@ test('a saved edit replaces the bundled recipe at its existing links', async () 
     for (const path of [`/recipe/${newId}/`, `/recipe/saved/${newId}/`, `/cook/${newId}/`, `/cook/saved/${newId}/`]) {
       assert.ok((await html(path)).includes(newTitle), path);
     }
+    await save({
+      id: 'new', name: 'New England Clam Chowder', meal: 'dinner', minutes: 35,
+      ingredients: '1 cup chopped clams\n2 diced potatoes\n1 cup cream',
+      method: 'Simmer the potatoes until tender, then stir in the clams and cream.',
+    });
+    assert.match(await html('/'), /href="\/recipe\/saved\/new\/"[^>]*>New England Clam Chowder<\/a>/);
+    assert.match(await html('/recipe/saved/new/'), /<h1[^>]*>New England Clam Chowder<\/h1>/);
+    assert.match(await html('/cook/new/'), /href="\/recipe\/saved\/new\/"/);
     assert.match(await html('/recipe/slow-cooker-roast/'), /<h1[^>]*>Slow Cooker Roast<\/h1>/);
     for (const route of ['recipe', 'cook']) {
       assert.equal((await server.fetch(`/${route}/not-a-recipe/`)).status, 404);

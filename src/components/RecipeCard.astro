@@ -1,6 +1,7 @@
 ---
 import RatingBlock from './RatingBlock.astro';
 import PlanBlock from './PlanBlock.astro';
+import { recipeHref } from '../lib/recipe-links';
 import { cardTime, confirmedTags, exampleTitle, isFixture, type ExampleRecipe } from '../data/examples';
 
 interface Props {
@@ -10,7 +11,7 @@ interface Props {
   startHidden?: boolean;
 }
 
-const { recipe, href = `/recipe/${recipe.id}/`, startHidden = false } = Astro.props;
+const { recipe, href = recipeHref(recipe.id), startHidden = false } = Astro.props;
 const tags = confirmedTags(recipe);
 
 export const prerender = true;
