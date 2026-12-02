@@ -2,6 +2,7 @@
 // ticks with Undo; ratings on Done; Exit; no tab bar. Phone first, then the desktop column.
 // Run: rm -rf dist && npm test && timeout 40 node e2e/cook.e2e.mjs
 import { startHarness } from './harness.mjs';
+import { hasRatingChoices, ratingButtonsFit, readRatingGroups } from './rating-buttons.mjs';
 import { installWakeStandIn } from './wake-standin.mjs';
 
 const h = await startHarness();
@@ -84,7 +85,11 @@ try {
   check('Undo puts back the ticks that were on the recipe, saved', (await saved()).ticks['example-1'].slice().sort().join() === 'garlic,spaghetti,tomato' && !(await visible('#undo-bar')));
 
   // --- ratings on Done are the shared controls -------------------------------------------------------------------------
-  check('Done has the Loved it / Not for us buttons, 44px tall, and the Ed / Kristina switch', (await ev("[...document.querySelectorAll('#screen-done .kk-rate-btn')].map((b) => b.textContent.trim()).join('|')")) === 'Loved it|Not for us' && (await ev("[...document.querySelectorAll('#screen-done .kk-rate-btn')].every((b) => b.getBoundingClientRect().height >= 44)")) && (await ev("[...document.querySelectorAll('#screen-done [data-me]')].map((b) => b.textContent.trim()).join('|')")).includes('Ed'));
+  const [dinnerRatings = []] = await readRatingGroups(ev, '#screen-done');
+  check('Done shows three 44px rating choices and the Ed / Kristina switch',
+    hasRatingChoices(dinnerRatings) && ratingButtonsFit(dinnerRatings) &&
+    (await ev(`Array.from(document.querySelectorAll('#screen-done button[data-me]'), (b) => b.innerText.trim()).join('|')`)) === "I'm Ed|I'm Kristina",
+    JSON.stringify(dinnerRatings));
   await click('[data-me="ed"]');
   await click('.kk-rate-btn[data-rating="loved"]');
   check('Ed rates Loved it on Done: the status line and the saved rating', (await text('[data-person="ed"]')) === 'Ed: Loved it' && (await ev("localStorage.getItem('kk:ratings')")) !== null);
@@ -105,7 +110,9 @@ try {
   await click('#start');
   for (let i = 0; i < 4; i++) await click('#next');
   check('finishing a lunch opens Done with "All done", not "Dinner\'s ready"', (await shown()) === 'done' && (await text('#done-title')) === 'All done', await text('#done-title'));
-  check('and Done still has the rating buttons and Back to recipes', (await visible('#back-to-recipes')) && (await ev("document.querySelectorAll('#screen-done .kk-rate-btn').length")) === 2);
+  const [lunchRatings = []] = await readRatingGroups(ev, '#screen-done');
+  check('after lunch, Done still shows the three rating choices and Back to recipes',
+    hasRatingChoices(lunchRatings) && ratingButtonsFit(lunchRatings) && (await visible('#back-to-recipes')), JSON.stringify(lunchRatings));
 } catch (e) {
   check('the run finished without an error: ' + e.message, false);
 }

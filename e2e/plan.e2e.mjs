@@ -18,12 +18,15 @@ try {
   await goto('/');
   check('every card has a Plan button at least 44px tall', await ev(`[...document.querySelectorAll('#recipe-grid [data-role="plan"]')].length === 6 && [...document.querySelectorAll('#recipe-grid [data-role="plan"]')].every((b) => b.getBoundingClientRect().height >= 44 && b.textContent.trim() === 'Plan')`));
   const cardLayout = await ev(`(() => [...document.querySelectorAll('#recipe-grid > article')].map((a) => {
-    const r = (e) => e.getBoundingClientRect();
-    const loved = r(a.querySelector('.kk-rate-btn[data-rating="loved"]')), nfu = r(a.querySelector('.kk-rate-btn[data-rating="not-for-us"]')), plan = r(a.querySelector('[data-role="plan"]'));
-    const body = r(a.querySelector('.card-body'));
-    return { sameRow: Math.abs(loved.y - nfu.y) < 2, planBelow: plan.top >= loved.bottom && plan.top - loved.bottom < 16, planH: plan.height, left: Math.abs(plan.left - loved.left) < 1, right: Math.abs(plan.right - nfu.right) < 1, wide: plan.width > body.width - 28 };
+    const ratings = a.querySelector('.kk-rate-buttons').getBoundingClientRect();
+    const plan = a.querySelector('[data-role="plan"]').getBoundingClientRect();
+    const body = a.querySelector('.card-body');
+    const style = getComputedStyle(body);
+    const contentWidth = body.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    return { card: a.dataset.id, gap: plan.top - ratings.bottom, left: plan.left - ratings.left, width: plan.width, contentWidth };
   }))()`);
-  check('on every card Loved it and Not for us share one row and Plan is its own full-width row under them', cardLayout.length === 6 && cardLayout.every((c) => c.sameRow && c.planBelow && c.planH >= 43.5 && c.left && c.right && c.wide), JSON.stringify(cardLayout[0]));
+  const misplacedPlan = cardLayout.find(({ gap, left, width, contentWidth }) => gap < 0 || gap >= 16 || Math.abs(left) >= 1 || Math.abs(width - contentWidth) >= 1);
+  check('on every card Plan spans the card content below the entire rating group', cardLayout.length > 0 && !misplacedPlan, JSON.stringify(misplacedPlan));
   check('the filter tray is still the first dialog', (await ev("document.querySelector('dialog').id")) === 'filter-tray');
   const historyBefore = await ev('history.length');
 

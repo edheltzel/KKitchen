@@ -2,6 +2,7 @@
 // ratings and Plan reused from the Recipes page, and the two-column desktop layout (the page thinks it is Thu 29 Oct 2026).
 // Run: npm run e2e, or npm test && timeout 60 node e2e/recipe.e2e.mjs
 import { startHarness, PHONE_WIDTH, PHONE_HEIGHT } from './harness.mjs';
+import { hasRatingChoices, ratingButtonsFit, readRatingGroups } from './rating-buttons.mjs';
 
 const h = await startHarness();
 const { ev, check, goto, text, visible, click, sleep, rect, waitFor, send } = h;
@@ -49,24 +50,30 @@ try {
   check('nothing scrolls sideways at 390px', await ev('document.documentElement.scrollWidth <= innerWidth'));
   check('Reset checks is off while nothing is ticked', await ev("document.querySelector('#reset-ticks').disabled"));
 
-  // --- phone layout: short photo, one row of three actions, the first ingredient in view ------------------------------
+  // --- phone layout: short photo, ratings above Plan, the first ingredient in view -----------------------------------
   await ev('window.scrollTo(0, 0)');
   const lay = await ev(`(() => {
     const r = (s) => document.querySelector(s).getBoundingClientRect();
     const hero = r('.kk-hero');
-    const loved = r('.kk-rate-btn[data-rating="loved"]'), nfu = r('.kk-rate-btn[data-rating="not-for-us"]'), plan = r('[data-role="plan"]');
+    const plan = r('[data-role="plan"]');
     const start = r('#start-cooking'), startBg = getComputedStyle(document.querySelector('#start-cooking')).backgroundColor;
     const first = r('.kk-tick'), stack = r('#bottom-stack'), title = r('h1');
     const planStyle = getComputedStyle(document.querySelector('[data-role="plan"]'));
-    return { heroH: hero.height, heroW: hero.width, fit: getComputedStyle(document.querySelector('.kk-hero')).aspectRatio, y: [loved.y, nfu.y, plan.y], h: [loved.height, nfu.height, plan.height], w: [loved.width, nfu.width, plan.width],
-      start: { top: start.top, bottom: start.bottom, h: start.height, w: start.width }, startBg, firstTop: first.top, firstBottom: first.bottom, stackTop: stack.top, titleBottom: title.bottom, lovedTop: loved.top, planBg: planStyle.backgroundColor, planBorder: planStyle.borderTopWidth };
+    return { heroH: hero.height, heroW: hero.width, plan: { top: plan.top, width: plan.width, height: plan.height },
+      start: { top: start.top, bottom: start.bottom, h: start.height, w: start.width }, startBg, firstTop: first.top, firstBottom: first.bottom, stackTop: stack.top, titleBottom: title.bottom, planBg: planStyle.backgroundColor, planBorder: planStyle.borderTopWidth };
   })()`);
+  const [recipeRatings = []] = await readRatingGroups(ev, '.kk-actions');
+  const ratingTop = Math.min(...recipeRatings.map(({ top }) => top));
   check('the photo strip is about 140px tall on the phone and as wide as the page', lay.heroH >= 132 && lay.heroH <= 148 && lay.heroW > 340, JSON.stringify([lay.heroH, lay.heroW]));
-  check('Loved it, Not for us and Plan sit on one row', Math.abs(lay.y[0] - lay.y[1]) < 2 && Math.abs(lay.y[0] - lay.y[2]) < 2, JSON.stringify(lay.y));
-  check('each is at least 44px tall and about a third of the width (95 to 130px)', lay.h.every((v) => v >= 43.5) && lay.w.every((v) => v >= 95 && v <= 130), JSON.stringify([lay.h, lay.w]));
+  check('the recipe shows the same three 44px rating choices as the list, without clipped labels',
+    hasRatingChoices(recipeRatings) && ratingButtonsFit(recipeRatings), JSON.stringify(recipeRatings));
+  check('the rating buttons sit on one row with Plan below them', recipeRatings.length > 0 &&
+    recipeRatings.every(({ top, height }) => top - ratingTop < 2 && top + height <= lay.plan.top), JSON.stringify({ recipeRatings, plan: lay.plan }));
+  check('Plan is at least 44px tall and each action is about a third of the width (95 to 130px)',
+    lay.plan.height >= 43.5 && [...recipeRatings, lay.plan].every(({ width }) => width >= 95 && width <= 130), JSON.stringify({ recipeRatings, plan: lay.plan }));
   check('Plan is in the outline style (clear fill, border)', lay.planBg === 'rgba(0, 0, 0, 0)' && parseFloat(lay.planBorder) >= 1, JSON.stringify([lay.planBg, lay.planBorder]));
-  check('Start cooking is a big tomato button right under the title block, before the rating row (44px or more, full width)', lay.start.h >= 44 && lay.start.w > 340 && lay.start.top >= lay.titleBottom && lay.start.bottom <= lay.lovedTop && lay.startBg === 'rgb(184, 66, 31)', JSON.stringify([lay.start, lay.startBg]));
-  check('the row comes right after the title block, before the ingredients', lay.lovedTop > lay.titleBottom && lay.lovedTop < lay.firstTop);
+  check('Start cooking is a big tomato button right under the title block, before the rating row (44px or more, full width)', lay.start.h >= 44 && lay.start.w > 340 && lay.start.top >= lay.titleBottom && lay.start.bottom <= ratingTop && lay.startBg === 'rgb(184, 66, 31)', JSON.stringify([lay.start, lay.startBg]));
+  check('the ratings and Plan come after the title block and before the ingredients', ratingTop > lay.titleBottom && lay.plan.top + lay.plan.height <= lay.firstTop);
   check('at 390x844 the first ingredient row is fully visible above the tab bar', lay.firstTop >= 0 && lay.firstBottom <= lay.stackTop, JSON.stringify([lay.firstTop, lay.firstBottom, lay.stackTop]));
   const below = await ev(`(() => { const y = (s) => document.querySelector(s).getBoundingClientRect().top; const lastStep = [...document.querySelectorAll('#steps li')].pop().getBoundingClientRect().bottom;
     return { lastStep, status: y('[data-person="ed"]'), picker: y('#me-picker'), source: y('.kk-source') }; })()`);
@@ -118,14 +125,18 @@ try {
 
   // --- ratings and Plan are the same controls as on the list --------------------------------------------------------
   await goto('/recipe/example-1/');
-  check('the rating buttons are the list\'s: Loved it / Not for us, 44px tall', (await ev("[...document.querySelectorAll('.kk-rate-btn')].map((b) => b.textContent).join('|')")) === 'Loved it|Not for us' && (await ev("[...document.querySelectorAll('.kk-rate-btn')].every((b) => b.getBoundingClientRect().height >= 44)")));
   await ev('window.scrollTo(0, 0)');
   await sleep(100);
   check('(setup) nobody picked: the Ed / Kristina row is not showing yet', !(await visible('#me-inline')));
   await click('.kk-rate-btn[data-rating="loved"]');
   await sleep(250);
-  const inline = await ev("(() => { const r = document.querySelector('#me-inline').getBoundingClientRect(); const b = document.querySelector('.kk-rate-btn[data-rating=\"loved\"]').getBoundingClientRect(); return { top: r.top, bottom: r.bottom, below: r.top - b.bottom, y: scrollY, vh: innerHeight }; })()");
-  check('rating with nobody picked opens the Ed / Kristina row in place, right under the buttons, and the page stays put', (await visible('#me-inline')) && inline.y <= 40 && inline.below >= 0 && inline.below < 24 && inline.bottom < inline.vh, JSON.stringify(inline));
+  const inline = await ev(`(() => {
+    const picker = document.querySelector('#me-inline').getBoundingClientRect();
+    const actions = document.querySelector('.kk-actions').getBoundingClientRect();
+    return { gap: picker.top - actions.bottom, bottom: picker.bottom, scroll: scrollY, height: innerHeight };
+  })()`);
+  check('rating with nobody picked opens the in-place picker below the ratings and Plan without scrolling',
+    (await visible('#me-inline')) && inline.scroll <= 40 && inline.gap >= 0 && inline.gap < 24 && inline.bottom < inline.height, JSON.stringify(inline));
   check('and saves nothing', (await ev("localStorage.getItem('kk:ratings')")) === null);
   check('the in-place picker names both people and its buttons are 44px tall', (await ev("[...document.querySelectorAll('#me-inline button[data-me]')].map((b) => b.textContent.trim()).join('|')")) === "I'm Ed|I'm Kristina" && (await ev("[...document.querySelectorAll('#me-inline button[data-me]')].every((b) => b.getBoundingClientRect().height >= 44)")));
   await click('#me-inline [data-me="ed"]');
