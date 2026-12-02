@@ -1,18 +1,13 @@
 ---
+import { env } from 'cloudflare:workers';
 import RecipeView from '../../components/RecipeView.astro';
-import { exampleRecipes } from '../../data/examples';
-// The build emits a page per known recipe, which the tests read. A recipe saved after the build is served at
-// /recipe/saved/[id], which reads the store.
-export const prerender = true;
+import { liveRecipeHeaders, recipesFor } from '../../lib/live-recipes';
 
-export function getStaticPaths() {
-  return exampleRecipes.map((recipe) => ({ params: { id: recipe.id } }));
-}
-
-const recipes = exampleRecipes;
+const recipes = await recipesFor(env.RECIPES);
 const recipe = recipes.find((item) => item.id === Astro.params.id);
-if (!recipe) return new Response(null, { status: 404 });
-const catalog = recipes.map((r) => ({ id: r.id, name: r.name }));
+if (!recipe) return new Response(null, { status: 404, headers: liveRecipeHeaders });
+const catalog = recipes.map(({ id, name }) => ({ id, name }));
+for (const [name, value] of Object.entries(liveRecipeHeaders)) Astro.response.headers.set(name, value);
 ---
 
 <RecipeView recipe={recipe} catalog={catalog} />

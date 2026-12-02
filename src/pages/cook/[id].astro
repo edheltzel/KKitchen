@@ -1,15 +1,11 @@
 ---
+import { env } from 'cloudflare:workers';
 import CookView from '../../components/CookView.astro';
-import { exampleRecipes } from '../../data/examples';
+import { liveRecipeHeaders, recipesFor } from '../../lib/live-recipes';
 
-export const prerender = true;
-
-export function getStaticPaths() {
-  return exampleRecipes.map((recipe) => ({ params: { id: recipe.id }, props: { recipe } }));
-}
-
-const { recipe } = Astro.props;
-if (!recipe) return new Response(null, { status: 404 });
+const recipe = (await recipesFor(env.RECIPES)).find((item) => item.id === Astro.params.id);
+if (!recipe) return new Response(null, { status: 404, headers: liveRecipeHeaders });
+for (const [name, value] of Object.entries(liveRecipeHeaders)) Astro.response.headers.set(name, value);
 ---
 
 <CookView recipe={recipe} />

@@ -1,4 +1,6 @@
-# Test deploy (static preview, test only)
+# Test deploy (archived static preview)
+
+This procedure records the old static preview. Do not use it for the current Worker. Browse, recipe and cook pages now render on request and read R2, so the static folder and unauthenticated checks below no longer apply. See [Publishing](../README.md#publishing) for the current build checks.
 
 Nothing is published by committing this. A person runs the deploy by hand, with a scoped token, after Red-Team has read it.
 

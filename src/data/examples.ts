@@ -166,11 +166,11 @@ export const confirmedTags = (recipe: ExampleRecipe): string[] =>
   recipe.tags.filter((t) => t.confirmed === true).map((t) => t.label);
 
 /** Filter choices, derived from approved recipes and confirmed tags only. */
-export function filterOptions(): { meal: string[]; time: string[]; diet: string[] } {
+export function filterOptions(recipes: readonly ExampleRecipe[] = exampleRecipes): { meal: string[]; time: string[]; diet: string[] } {
   return {
-    meal: MEAL_ORDER.filter((m) => exampleRecipes.some((r) => r.meal === m)),
+    meal: MEAL_ORDER.filter((m) => recipes.some((r) => r.meal === m)),
     time: TIME_OPTIONS.map(String),
-    diet: [...new Set(exampleRecipes.flatMap(confirmedTags))].sort(),
+    diet: [...new Set(recipes.flatMap(confirmedTags))].sort(),
   };
 }
 

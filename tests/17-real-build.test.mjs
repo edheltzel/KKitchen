@@ -1,50 +1,42 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, statSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createTestHarness } from 'wrangler';
 import { root, decode, theme, contrast } from './helpers.mjs';
 import { realNotes } from '../src/data/recipes.ts';
 import { parseState } from '../src/scripts/browse-state.ts';
+import { kitchenWorker, renderTestPages } from '../scripts/test-pages.mjs';
 
-// Render the plain build in isolation so the offline fixture cannot satisfy these checks.
+// Render a plain Worker build into a separate folder so fixture markup cannot satisfy these checks.
 const IDS = ['fried-chicken', 'high-protein-brownies', 'slow-cooker-roast'];
 const TITLES = {
   'fried-chicken': 'Fried Chicken',
   'slow-cooker-roast': 'Slow Cooker Roast',
   'high-protein-brownies': 'High Protein Brownies',
 };
+let temp;
+let built;
 let out;
 const page = (rel) => decode(readFileSync(join(out, rel), 'utf8'));
 const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)]));
 
 before(async () => {
-  out = mkdtempSync(join(tmpdir(), 'kk-real-'));
+  temp = mkdtempSync(join(tmpdir(), 'kk-real-'));
+  built = process.env.KK_REAL_DIST ?? join(temp, 'build');
+  out = join(temp, 'rendered');
   const env = { ...process.env };
   delete env.KK_DATA;
-  execFileSync(join(root, 'node_modules/.bin/astro'), ['build', '--outDir', out], { cwd: root, env, stdio: 'pipe' });
-
-  const worker = createTestHarness({ workers: [{ configPath: join(out, 'server/wrangler.json') }] });
-  try {
-    await worker.listen();
-    const pages = await Promise.all(['week', 'favorites'].map(async (route) => {
-      const response = await worker.fetch(`/${route}/`);
-      assert.equal(response.status, 200, route);
-      return [route, await response.text()];
-    }));
-    for (const [route, html] of pages) {
-      mkdirSync(join(out, route), { recursive: true });
-      writeFileSync(join(out, route, 'index.html'), html);
-    }
-  } finally {
-    await worker.close();
+  if (!process.env.KK_REAL_DIST) {
+    execFileSync(join(root, 'node_modules/.bin/astro'), ['build', '--outDir', built], { cwd: root, env, stdio: 'pipe' });
   }
+  cpSync(built, out, { recursive: true });
+  await renderTestPages(built, realNotes, out);
 });
-after(() => rmSync(out, { recursive: true, force: true }));
+after(() => { if (temp) rmSync(temp, { recursive: true, force: true }); });
 
-test('a build with no KK_DATA has one recipe page and one cooking page for each real recipe, and nothing else', () => {
+test('the plain Worker build renders recipe and cooking pages for the real recipe IDs', () => {
   assert.deepEqual(readdirSync(join(out, 'recipe')).sort(), IDS);
   assert.deepEqual(readdirSync(join(out, 'cook')).sort(), IDS);
 });
@@ -253,4 +245,84 @@ test('the chip stays off when no recipe has the flag: a shared ?source=stated li
   assert.deepEqual(parseState('?source=stated', noFlag).source, []);
   assert.deepEqual(parseState('?source=stated&meal=dinner', noFlag), { q: '', meal: ['dinner'], time: [], diet: [], who: [], source: [] });
   assert.deepEqual(parseState('?source=stated', { ...noFlag, source: ['stated'] }).source, ['stated'], 'and it is honoured when the group does exist');
+});
+
+const id = 'fried-chicken';
+const revisedTitle = 'Crispy Buttermilk Chicken';
+const ingredient = '3 tablespoons apple cider vinegar';
+const step = 'Whisk the milk, apple cider vinegar, salt and pepper in a large bowl.';
+const original = realNotes.find((recipe) => recipe.id === id);
+
+// Previously saved links must show the edited recipe without a rebuild.
+test('a saved edit replaces the bundled recipe at its existing links', async () => {
+  const server = kitchenWorker(built);
+  try {
+    await server.listen();
+    const { DB } = await server.getWorker().getEnv();
+    await DB.prepare('CREATE TABLE recipes (id TEXT PRIMARY KEY, name TEXT, created_at TEXT)').run();
+    const html = async (path) => {
+      const response = await server.fetch(path);
+      assert.equal(response.status, 200, path);
+      return response.text();
+    };
+    const bookmark = `/recipe/${id}/`;
+    assert.match(await html(bookmark), /<h1[^>]*>Fried Chicken<\/h1>/);
+
+    const save = async (values) => {
+      const response = await server.fetch('/api/recipes', {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams(values).toString(),
+        redirect: 'manual',
+      });
+      assert.equal(response.status, 303, await response.text());
+      return response.headers.get('location');
+    };
+    const savedLink = await save({
+      id, name: revisedTitle, meal: original.meal, minutes: original.minutes,
+      ingredients: original.groups.flatMap(({ items }) => items.map(({ text }) => text.replace('3 tablespoons white vinegar', ingredient))).join('\n'),
+      method: [step, ...original.steps.slice(1).map(({ text }) => text)].join('\n'),
+    });
+    const home = await html('/');
+    const detail = await html(bookmark);
+    const cook = await html(`/cook/${id}/`);
+    assert.deepEqual({
+      browse: home.match(/href="\/recipe\/fried-chicken\/"[^>]*>([^<]+)<\/a>/)?.[1],
+      detail: detail.match(/<h1[^>]*>([^<]+)<\/h1>/)?.[1],
+      cooking: cook.match(/aria-label="Progress through ([^"]+)"/)?.[1],
+    }, { browse: revisedTitle, detail: revisedTitle, cooking: revisedTitle });
+    assert.equal([...home.matchAll(/<article[^>]*data-id="fried-chicken"/g)].length, 1);
+    for (const path of ['index.html', 'recipe', 'cook']) assert.ok(!existsSync(join(built, path)), `${path} must not shadow live routes`);
+    assert.match(home, /data-ingredients="[^"]*apple cider vinegar/);
+    assert.match(detail, /href="\/cook\/fried-chicken\/"/);
+    assert.match(detail, new RegExp(ingredient));
+    assert.ok(detail.includes(step));
+    assert.match(cook, /href="\/recipe\/fried-chicken\/"/);
+    assert.match(cook, new RegExp(ingredient));
+    assert.ok(cook.includes(step));
+    assert.ok((await html(savedLink)).includes(revisedTitle));
+
+    const newId = 'lemon-chickpea-salad';
+    const newTitle = 'Lemon Chickpea Salad';
+    await save({
+      id: newId, name: newTitle, meal: 'lunch', minutes: 15,
+      ingredients: '1 can chickpeas, drained\n1 lemon\n2 tablespoons olive oil',
+      method: 'Toss chickpeas with lemon juice and olive oil.',
+    });
+    const updatedHome = await html('/');
+    assert.match(updatedHome, /href="\/recipe\/lemon-chickpea-salad\/"[^>]*>Lemon Chickpea Salad<\/a>/);
+    assert.match(updatedHome, /data-group="meal" data-value="lunch"/);
+    for (const path of [`/recipe/${newId}/`, `/recipe/saved/${newId}/`, `/cook/${newId}/`, `/cook/saved/${newId}/`]) {
+      assert.ok((await html(path)).includes(newTitle), path);
+    }
+    assert.match(await html('/recipe/slow-cooker-roast/'), /<h1[^>]*>Slow Cooker Roast<\/h1>/);
+    for (const route of ['recipe', 'cook']) {
+      assert.equal((await server.fetch(`/${route}/not-a-recipe/`)).status, 404);
+    }
+  } catch (error) {
+    server.debug();
+    throw error;
+  } finally {
+    await server.close();
+  }
 });

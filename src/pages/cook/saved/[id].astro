@@ -1,12 +1,13 @@
 ---
 import { env } from 'cloudflare:workers';
 import CookView from '../../../components/CookView.astro';
-import { recipesFor } from '../../../lib/live-recipes';
+import { liveRecipeHeaders, recipesFor } from '../../../lib/live-recipes';
 
 export const prerender = false;
 
 const recipe = (await recipesFor(env.RECIPES)).find((item) => item.id === Astro.params.id);
-if (!recipe) return new Response(null, { status: 404 });
+if (!recipe) return new Response(null, { status: 404, headers: liveRecipeHeaders });
+for (const [name, value] of Object.entries(liveRecipeHeaders)) Astro.response.headers.set(name, value);
 ---
 
 <CookView recipe={recipe} />

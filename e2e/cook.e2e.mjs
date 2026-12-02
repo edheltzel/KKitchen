@@ -92,7 +92,7 @@ try {
     JSON.stringify(dinnerRatings));
   await click('[data-me="ed"]');
   await click('.kk-rate-btn[data-rating="loved"]');
-  check('Ed rates Loved it on Done: the status line and the saved rating', (await text('[data-person="ed"]')) === 'Ed: Loved it' && (await ev("localStorage.getItem('kk:ratings')")) !== null);
+  check('Ed rates Loved it on Done: the status line and the saved rating', (await text('p[data-person="ed"]')) === 'Ed: Loved it' && (await ev("localStorage.getItem('kk:ratings')")) !== null);
 
   // --- reload on Done: it stays on Done and does not clear again ---------------------------------------------------------
   await ev('location.reload()');

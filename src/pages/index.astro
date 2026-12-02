@@ -7,11 +7,13 @@ import PlanSheet from '../components/PlanSheet.astro';
 import Banners from '../components/Banners.astro';
 import MePicker from '../components/MePicker.astro';
 import UndoBar from '../components/UndoBar.astro';
-import { exampleRecipes, isFixture } from '../data/examples';
+import { env } from 'cloudflare:workers';
+import { isFixture } from '../data/examples';
+import { liveRecipeHeaders, recipesFor } from '../lib/live-recipes';
 
-const count = exampleRecipes.length;
-
-export const prerender = true;
+const recipes = await recipesFor(env.RECIPES);
+const count = recipes.length;
+for (const [name, value] of Object.entries(liveRecipeHeaders)) Astro.response.headers.set(name, value);
 ---
 
 <Base active="recipes">
@@ -25,9 +27,9 @@ export const prerender = true;
     <button type="button" id="clear-all" class="btn btn-primary mt-4 min-h-11 rounded-full px-6">Clear</button>
   </div>
   <div id="recipe-grid" class="mt-4 grid grid-cols-2 gap-3">
-    {exampleRecipes.map((recipe) => <RecipeCard recipe={recipe} />)}
+    {recipes.map((recipe) => <RecipeCard recipe={recipe} />)}
   </div>
-  <FilterTray />
+  <FilterTray recipes={recipes} />
   <PlanSheet />
   <p id="plan-live" class="sr-only" aria-live="polite"></p>
   <Banners slot="above" />
