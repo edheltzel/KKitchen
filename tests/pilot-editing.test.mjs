@@ -110,7 +110,8 @@ test('an address accepted by the sign-in form is not enough to open an editor se
   const broken = new Request(photo, { headers: { cookie: `pilot-identity=${encodeURIComponent(previewerIdentity)}; pilot-editor=%` } });
   assert.equal(await identityFrom(broken, env), 'previewer@pilot.test');
   assert.equal(await editorFrom(broken, env), null);
-  const badSignature = new Request(photo, { headers: { cookie: `pilot-identity=${encodeURIComponent(previewerIdentity)}; pilot-editor=${encodeURIComponent('abc.%%%')}` } });
+  const allowedSignature = `${btoa('editor@pilot.test')}.%%%`;
+  const badSignature = new Request(photo, { headers: { cookie: `pilot-identity=${encodeURIComponent(previewerIdentity)}; pilot-editor=${encodeURIComponent(allowedSignature)}` } });
   assert.equal(await editorFrom(badSignature, env), null);
   assert.equal(await identityFrom(badSignature, env), 'previewer@pilot.test');
 });
@@ -163,8 +164,25 @@ test('a newer notes save stays held when an earlier write is still running or fa
   await flush();
   assert.deepEqual(calls, ['older draft', 'newer draft', 'retried draft']);
   waiting.shift()(true);
-  await flight.hold();
+  const firstHold = flight.hold();
+  await firstHold;
   assert.equal(released, true);
+  const laterHold = flight.hold();
+  assert.notEqual(laterHold, firstHold);
+  let laterReleased = false;
+  laterHold.then(() => { laterReleased = true; });
+  flight.submit('later draft');
+  await flush();
+  assert.equal(laterReleased, false);
+  assert.equal(calls.at(-1), 'later draft');
+  waiting.shift()(false);
+  await flush();
+  assert.equal(laterReleased, false);
+  flight.submit('later retry');
+  await flush();
+  waiting.shift()(true);
+  await laterHold;
+  assert.equal(laterReleased, true);
 });
 
 test('edit mode keeps the native title mark and a notes field', async () => {

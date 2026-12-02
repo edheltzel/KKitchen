@@ -1,9 +1,16 @@
-// One notes write at a time. A newer submit waits, and publish stays held until that latest write saves.
+// EmDash drops a settled hold, so each save cycle registers a new one and keeps it through a failed retry.
 export const createNotesFlight = (send: (notes: string) => Promise<boolean>, onResult?: (saved: boolean) => void) => {
   let running = false;
   let pending: string | null = null;
-  let release: (() => void) | null = null;
-  const hold = new Promise<void>((resolve) => { release = resolve; });
+  let cycle: { hold: Promise<void>; release: () => void } | null = null;
+
+  const currentCycle = () => {
+    if (cycle) return cycle;
+    let release = () => {};
+    const hold = new Promise<void>((resolve) => { release = resolve; });
+    cycle = { hold, release };
+    return cycle;
+  };
 
   const pump = async (): Promise<void> => {
     if (running) return;
@@ -20,7 +27,10 @@ export const createNotesFlight = (send: (notes: string) => Promise<boolean>, onR
         }
         if (pending !== null) continue;
         onResult?.(saved);
-        if (saved) release?.();
+        if (saved && cycle) {
+          cycle.release();
+          cycle = null;
+        }
       }
     } finally {
       running = false;
@@ -29,8 +39,9 @@ export const createNotesFlight = (send: (notes: string) => Promise<boolean>, onR
   };
 
   return {
-    hold: () => hold,
+    hold: () => currentCycle().hold,
     submit(notes: string) {
+      currentCycle();
       pending = notes;
       void pump();
     },
@@ -53,15 +64,11 @@ export const bindNotesForm = (form: HTMLFormElement): void => {
     document.dispatchEvent(new CustomEvent('emdash:save', { detail: { state: saved ? 'saved' : 'error' } }));
     if (saved) document.dispatchEvent(new CustomEvent('emdash:content-changed', { detail: { collection: 'recipes', id: draftEntryId } }));
   });
-  let announced = false;
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     const notes = String(new FormData(form).get('notes') ?? '');
     if (status) status.textContent = 'Saving draft';
-    if (!announced) {
-      announced = true;
-      document.dispatchEvent(new CustomEvent('emdash:save-pending', { detail: { done: flight.hold() } }));
-    }
+    document.dispatchEvent(new CustomEvent('emdash:save-pending', { detail: { done: flight.hold() } }));
     document.dispatchEvent(new CustomEvent('emdash:save', { detail: { state: 'saving' } }));
     flight.submit(notes);
   });
