@@ -143,14 +143,15 @@ test('an unapproved local identity is refused before a photo bucket read', async
   assert.deepEqual(new Uint8Array(await found.arrayBuffer()), png);
 });
 
-test('a previewer cannot replace a photo, and the importer will not send its cookie off this computer', async () => {
+test('a sign-in cookie cannot replace a photo, and the importer will not send its cookie off this computer', async () => {
   const env = {
     PILOT_SECRET: 'local-pilot',
     PILOT_IDENTITIES: 'editor@pilot.test,previewer@pilot.test',
-    PILOT_WRITERS: 'editor@pilot.test',
+    PILOT_IMPORT_SECRET: 'local-pilot-import',
   };
   let writes = 0;
-  const refused = await replacePhoto('previewer@pilot.test', env, {
+  const editorCookie = await signIdentity('editor@pilot.test', env.PILOT_SECRET);
+  const refused = await replacePhoto(editorCookie, env, {
     key: 'photos/fried-chicken.jpg',
     contentType: 'image/png',
     checksum: 'present',
@@ -158,6 +159,30 @@ test('a previewer cannot replace a photo, and the importer will not send its coo
   }, async () => { writes += 1; });
   assert.equal(refused.status, 403);
   assert.equal(writes, 0);
-  assert.throws(() => createRestWriter('https://example.test', 'pilot-identity=local'), /loopback/);
-  assert.doesNotThrow(() => createRestWriter('http://127.0.0.1:8788', 'pilot-identity=local'));
+  const checksum = await sha256(png);
+  let copied = '';
+  const accepted = await replacePhoto('local-pilot-import', env, {
+    key: 'photos/fried-chicken.jpg',
+    contentType: 'image/png',
+    checksum,
+    bytes: Buffer.from(png).toString('base64'),
+  }, async (key) => { writes += 1; copied = key; });
+  assert.equal(accepted.status, 204);
+  assert.equal(writes, 1);
+  assert.equal(copied, 'photos/fried-chicken.jpg');
+  assert.throws(() => createRestWriter('https://example.test', 'pilot-identity=local', 'local-pilot-import'), /loopback/);
+  const writer = createRestWriter('http://127.0.0.1:9', 'pilot-identity=local', 'local-pilot-import');
+  const seen = [];
+  const original = globalThis.fetch;
+  globalThis.fetch = async (_url, init) => {
+    seen.push(init);
+    return new Response(JSON.stringify({ success: true, data: { items: [] } }), { status: 200 });
+  };
+  try {
+    await writer.list();
+  } finally {
+    globalThis.fetch = original;
+  }
+  assert.equal(seen[0].redirect, 'error');
+  assert.equal(seen[0].headers['x-pilot-import'], 'local-pilot-import');
 });

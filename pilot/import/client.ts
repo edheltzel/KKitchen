@@ -21,9 +21,17 @@ const loopback = (origin: string): string => {
 };
 
 // The supported content API. Session cookies need the EmDash request header.
-export const createRestWriter = (origin: string, cookie: string): ContentWriter => {
+// redirect error keeps a loopback response from forwarding the cookie or the photo body.
+export const createRestWriter = (origin: string, cookie: string, importSecret: string): ContentWriter => {
   const base = loopback(origin);
-  const headers = { cookie, 'content-type': 'application/json', 'x-emdash-request': '1' };
+  const headers = {
+    cookie,
+    'content-type': 'application/json',
+    'x-emdash-request': '1',
+    'x-pilot-import': importSecret,
+  };
+  const call = (url: URL, init: RequestInit = {}): Promise<Response> =>
+    fetch(url, { ...init, headers, redirect: 'error' });
   const read = async (response: Response): Promise<{ data?: { id?: string; item?: { id?: string }; items?: ContentItem[] } }> => {
     const body = await response.json() as { success?: boolean; data?: { id?: string; item?: { id?: string }; items?: ContentItem[] }; error?: { message?: string } };
     if (!response.ok || body.success === false) throw new Error(body.error?.message ?? `content API ${response.status}`);
@@ -38,7 +46,7 @@ export const createRestWriter = (origin: string, cookie: string): ContentWriter 
         url.searchParams.set('status', 'all');
         url.searchParams.set('limit', '100');
         if (cursor) url.searchParams.set('cursor', cursor);
-        const body = await read(await fetch(url, { headers }));
+        const body = await read(await call(url));
         items.push(...(body.data?.items ?? []));
         cursor = (body.data as { nextCursor?: string } | undefined)?.nextCursor;
       } while (cursor);
@@ -49,9 +57,8 @@ export const createRestWriter = (origin: string, cookie: string): ContentWriter 
       }));
     },
     async create(recipe: PlannedRecipe): Promise<{ id: string }> {
-      const body = await read(await fetch(new URL('/_emdash/api/content/recipes', base), {
+      const body = await read(await call(new URL('/_emdash/api/content/recipes', base), {
         method: 'POST',
-        headers,
         body: JSON.stringify({
           slug: recipe.slug,
           status: 'draft',
@@ -71,12 +78,11 @@ export const createRestWriter = (origin: string, cookie: string): ContentWriter 
       return { id };
     },
     async publish(id: string): Promise<void> {
-      await read(await fetch(new URL(`/_emdash/api/content/recipes/${id}/publish`, base), { method: 'POST', headers, body: '{}' }));
+      await read(await call(new URL(`/_emdash/api/content/recipes/${id}/publish`, base), { method: 'POST', body: '{}' }));
     },
     async putPhoto(image: SnapshotImage): Promise<void> {
-      const response = await fetch(new URL('/api/pilot/photos', base), {
+      const response = await call(new URL('/api/pilot/photos', base), {
         method: 'PUT',
-        headers,
         body: JSON.stringify({ key: image.key, contentType: image.contentType, checksum: image.checksum, bytes: b64(image.bytes) }),
       });
       if (!response.ok) throw new Error(`photo copy ${response.status}`);

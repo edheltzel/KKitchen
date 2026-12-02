@@ -1,4 +1,4 @@
-import { mayReplacePhoto, type PilotGateEnv } from './gate.ts';
+import { importAllowed, type PilotGateEnv } from './gate.ts';
 import { PHOTO_KEY, PHOTO_TYPES } from '../../src/lib/recipe-store.ts';
 import { sha256 } from '../import/plan.ts';
 
@@ -40,13 +40,13 @@ export interface PhotoCopy {
 
 // Permission is checked before the bucket write. A refused copy leaves the stored object untouched.
 export const replacePhoto = async (
-  email: string | null,
+  importHeader: string | null,
   env: PilotGateEnv,
   body: PhotoCopy,
   put: (key: string, bytes: Uint8Array, contentType: string) => Promise<void>,
 ): Promise<Response> => {
-  if (!mayReplacePhoto(email, env)) {
-    return new Response('Only an editor can replace a pilot photo.', { status: 403, headers: { 'cache-control': 'private, no-store' } });
+  if (!importAllowed(importHeader, env)) {
+    return new Response('Only the local importer can replace a pilot photo.', { status: 403, headers: { 'cache-control': 'private, no-store' } });
   }
   const key = body.key ?? '';
   const contentType = body.contentType ?? '';

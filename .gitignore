@@ -4,4 +4,5 @@ dist/
 .wrangler/
 worker-configuration.d.ts
 emdash-env.d.ts
+.emdash/
 .DS_Store

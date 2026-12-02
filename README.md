@@ -30,9 +30,9 @@ npm run build
 
 `npm run pilot` starts a separate editor on 127.0.0.1, port 8788. It has its own database and photo bucket, and it does not read or write the kitchen's recipes, photos, or cooking records. There is no deploy command. Publishing a draft changes only that local copy. Timed publishing is off.
 
-Sign in at the pilot home page with `editor@pilot.test` to edit, or `previewer@pilot.test` to look. A previewer cannot replace a photo.
+Sign in at the pilot home page with `editor@pilot.test` to edit, or `previewer@pilot.test` to look. Signing in does not allow a photo to be replaced. Only the local importer can do that.
 
-The seed is the schema only. To load the bundled recipes into an empty editor, sign in as the editor, then open `/_emdash/api/setup/dev-bypass?content=0` in that same browser. That starts the local editor session. It is not a kitchen sign-in. Copy the `pilot-identity` and session cookies, and run `PILOT_COOKIE` with `node pilot/import/run-local.mjs` while the pilot is still running. The runner accepts only a loopback address. A second run skips recipes that are already imported and does not replace a draft.
+The seed is the schema only. To load the bundled recipes into an empty editor, sign in as the editor, then open `/_emdash/api/setup/dev-bypass?content=0` in that same browser. That starts the local editor session. It is not a kitchen sign-in. Copy the `pilot-identity` and session cookies, and run `node pilot/import/run-local.mjs` with `PILOT_COOKIE` and `PILOT_IMPORT_SECRET` while the pilot is still running. The runner accepts only a loopback address and does not follow a redirect. A second run skips recipes that are already imported and does not replace a draft. A pilot started before timed publishing was turned off should be deleted and started again; that does not touch the kitchen.
 
 ## Publishing
 

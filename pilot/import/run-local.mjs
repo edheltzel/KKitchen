@@ -6,7 +6,9 @@ import { createRestWriter } from './client.ts';
 
 const origin = process.env.PILOT_ORIGIN ?? 'http://127.0.0.1:8788';
 const cookie = process.env.PILOT_COOKIE;
+const importSecret = process.env.PILOT_IMPORT_SECRET;
 if (!cookie) throw new Error('PILOT_COOKIE is required');
+if (!importSecret) throw new Error('PILOT_IMPORT_SECRET is required');
 
 const dir = join(import.meta.dirname, '../../src/content/recipes');
 const bundled = readdirSync(dir).filter((name) => name.endsWith('.md')).map((name) => ({
@@ -50,7 +52,7 @@ const snapshot = {
   images: [{ key: 'photos/fried-chicken.jpg', contentType: 'image/png', bytes: png, checksum: await sha256(png) }],
 };
 
-const writer = createRestWriter(origin, cookie);
+const writer = createRestWriter(origin, cookie, importSecret);
 const first = await applyImport(snapshot, writer);
 const second = await applyImport(snapshot, writer);
 const plan = await planSnapshot(snapshot);

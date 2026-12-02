@@ -1,5 +1,5 @@
 import { EmDashWorker } from '@emdash-cms/cloudflare/worker';
-import { deny, identityFrom, isSignIn, mayReplacePhoto, signIn, signInPage, type PilotGateEnv } from './gate.ts';
+import { deny, identityFrom, importAllowed, isSignIn, signIn, signInPage, type PilotGateEnv } from './gate.ts';
 
 interface Env extends PilotGateEnv {}
 
@@ -16,8 +16,8 @@ export default class PilotWorker extends EmDashWorker {
     if (url.pathname === '/_emdash/api/typegen') return super.fetch(request);
     return identityFrom(request, env).then((email) => {
       if (!email) return deny();
-      if (request.method === 'PUT' && url.pathname === '/api/pilot/photos' && !mayReplacePhoto(email, env)) {
-        return deny('Only an editor can replace a pilot photo.');
+      if (request.method === 'PUT' && url.pathname === '/api/pilot/photos' && !importAllowed(request.headers.get('x-pilot-import'), env)) {
+        return deny('Only the local importer can replace a pilot photo.');
       }
       return super.fetch(request);
     });

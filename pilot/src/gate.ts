@@ -4,7 +4,7 @@ const encoder = new TextEncoder();
 export interface PilotGateEnv {
   PILOT_SECRET?: string;
   PILOT_IDENTITIES?: string;
-  PILOT_WRITERS?: string;
+  PILOT_IMPORT_SECRET?: string;
 }
 
 const listed = (value: string | undefined): Set<string> =>
@@ -12,11 +12,15 @@ const listed = (value: string | undefined): Set<string> =>
 
 const allowed = (env: PilotGateEnv): Set<string> => listed(env.PILOT_IDENTITIES);
 
-export const writers = (env: PilotGateEnv): Set<string> => listed(env.PILOT_WRITERS);
-
-// Seeing a photo is not permission to replace the object a published recipe uses.
-export const mayReplacePhoto = (email: string | null, env: PilotGateEnv): boolean =>
-  email !== null && writers(env).has(email);
+// The sign-in form never issues this credential. A previewer cookie cannot replace a photo.
+export const importAllowed = (header: string | null, env: PilotGateEnv): boolean => {
+  const secret = env.PILOT_IMPORT_SECRET ?? '';
+  const given = header ?? '';
+  if (!secret || given.length !== secret.length) return false;
+  let diff = 0;
+  for (let i = 0; i < secret.length; i += 1) diff |= secret.charCodeAt(i) ^ given.charCodeAt(i);
+  return diff === 0;
+};
 
 const bytesToB64 = (bytes: ArrayBuffer): string => btoa(String.fromCharCode(...new Uint8Array(bytes)));
 
