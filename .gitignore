@@ -3,4 +3,8 @@ dist/
 .astro/
 .wrangler/
 worker-configuration.d.ts
+emdash-env.d.ts
+.emdash/
+.dev.vars
+!.dev.vars.example
 .DS_Store

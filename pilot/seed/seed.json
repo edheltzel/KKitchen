@@ -1,0 +1,35 @@
+{
+  "$schema": "https://emdashcms.com/seed.schema.json",
+  "version": "1",
+  "defaultLocale": "en",
+  "meta": {
+    "name": "KrisKitchen recipe pilot",
+    "description": "Schema only. Recipe entries are imported at runtime and are not part of this seed.",
+    "author": "KrisKitchen"
+  },
+  "settings": {
+    "title": "Recipe pilot",
+    "tagline": "Local drafts and previews"
+  },
+  "collections": [
+    {
+      "slug": "recipes",
+      "label": "Recipes",
+      "labelSingular": "Recipe",
+      "supports": ["drafts", "revisions", "preview", "no-scheduling"],
+      "urlPattern": "/recipes/{id}",
+      "routable": true,
+      "titleField": "title",
+      "fields": [
+        { "slug": "title", "label": "Title", "type": "string", "required": true },
+        { "slug": "notes", "label": "Notes", "type": "text" },
+        { "slug": "kitchen_id", "label": "Kitchen id", "type": "string", "required": true, "unique": true },
+        { "slug": "source_hash", "label": "Source hash", "type": "string", "required": true },
+        { "slug": "raw_markdown", "label": "Raw markdown", "type": "text", "required": true },
+        { "slug": "payload", "label": "Recipe payload", "type": "json", "required": true },
+        { "slug": "photo_inventory", "label": "Photo inventory", "type": "json", "required": true }
+      ]
+    }
+  ],
+  "content": {}
+}
