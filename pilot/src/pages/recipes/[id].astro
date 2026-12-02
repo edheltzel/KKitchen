@@ -1,6 +1,7 @@
 ---
 export const prerender = false;
 import { getEmDashEntry } from 'emdash';
+import { recipeEditSurface } from '../../editing.ts';
 
 const id = Astro.params.id ?? '';
 const { entry, isPreview, error } = await getEmDashEntry('recipes', id);
@@ -22,6 +23,15 @@ const data = entry.data as {
 const payload = data.payload ?? {};
 const photo = data.photo_inventory;
 const letter = (data.title ?? '?').charAt(0);
+const editRef = entry.edit.title?.['data-emdash-ref'];
+const editMode = typeof editRef === 'string';
+const entryId = editMode ? (JSON.parse(editRef) as { id: string }).id : entry.id;
+const surface = recipeEditSurface({
+  editMode,
+  entryId,
+  title: data.title ?? '',
+  notes: data.notes ?? '',
+});
 Astro.response.headers.set('cache-control', 'private, no-store');
 Astro.response.headers.set('cdn-cache-control', 'no-store');
 ---
@@ -31,16 +41,49 @@ Astro.response.headers.set('cdn-cache-control', 'no-store');
     <title>{data.title}</title>
   </head>
   <body>
+    <style>
+      form[data-notes-editor] { display: grid; gap: 0.5rem; max-width: 36rem; margin: 1rem 0; }
+      form[data-notes-editor] textarea { width: 100%; box-sizing: border-box; }
+    </style>
     {isPreview && <p data-preview="draft">Draft preview</p>}
     <article data-kitchen-id={data.kitchen_id} data-entry-id={entry.id}>
-      <h1>{data.title}</h1>
+      <h1 {...(surface.titleRef ? { 'data-emdash-ref': surface.titleRef } : {})}>{data.title}</h1>
       {photo?.migrated && photo.key ? (
         <img src={`/${photo.key}`} alt="" />
       ) : (
         <p class="letter-tile" data-letter-tile>{letter}</p>
       )}
       <p>{payload.minutes} min · serves {payload.serves} · {payload.meal}</p>
-      {data.notes && <section><h2>Notes</h2><p data-notes>{data.notes}</p></section>}
+      {surface.showNotesSection && <section><h2>Notes</h2><p data-notes style="white-space: pre-wrap">{surface.notesText}</p></section>}
+      {surface.showNotesForm && (
+        <form data-notes-editor>
+          <label for="pilot-notes">Notes</label>
+          <textarea id="pilot-notes" name="notes" rows="6">{surface.notesFormValue}</textarea>
+          <button type="submit">Save notes draft</button>
+          <p data-notes-status></p>
+        </form>
+      )}
+      {surface.showNotesForm && (
+        <script define:vars={{ draftEntryId: surface.draftEntryId }}>
+          const form = document.querySelector('[data-notes-editor]');
+          form.addEventListener('submit', (event) => {
+            event.preventDefault();
+            const notes = String(new FormData(form).get('notes') ?? '');
+            const status = form.querySelector('[data-notes-status]');
+            status.textContent = 'Saving draft';
+            fetch('/_emdash/api/content/recipes/' + encodeURIComponent(draftEntryId), {
+              method: 'PUT',
+              credentials: 'same-origin',
+              headers: { 'content-type': 'application/json', 'x-emdash-request': '1' },
+              body: JSON.stringify({ data: { notes } }),
+            }).then((response) => {
+              status.textContent = response.ok ? 'Draft saved' : 'Draft was not saved';
+            }).catch(() => {
+              status.textContent = 'Draft was not saved';
+            });
+          });
+        </script>
+      )}
       <section>
         <h2>Ingredients</h2>
         {(payload.groups ?? []).map((group) => (

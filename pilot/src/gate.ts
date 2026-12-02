@@ -4,6 +4,7 @@ const encoder = new TextEncoder();
 export interface PilotGateEnv {
   PILOT_SECRET?: string;
   PILOT_IDENTITIES?: string;
+  PILOT_EDITORS?: string;
   PILOT_IMPORT_SECRET?: string;
 }
 
@@ -11,6 +12,20 @@ const listed = (value: string | undefined): Set<string> =>
   new Set((value ?? '').split(',').map((email) => email.trim()).filter(Boolean));
 
 const allowed = (env: PilotGateEnv): Set<string> => listed(env.PILOT_IDENTITIES);
+
+// The sign-in form accepts every listed address. An editor session needs this separate list.
+export const editorAuthorized = (email: string, env: PilotGateEnv): boolean => listed(env.PILOT_EDITORS).has(email);
+
+const opensEditorSession = (url: URL): boolean => {
+  const path = url.pathname;
+  if (path === '/_emdash/api/typegen') return false;
+  return path === '/_emdash' || path.startsWith('/_emdash/');
+};
+
+export const mayOpenEditorSession = (url: URL, method: string, email: string | null, env: PilotGateEnv): boolean => {
+  if (!opensEditorSession(url)) return true;
+  return email !== null && editorAuthorized(email, env);
+};
 
 // The sign-in form never issues this credential. A previewer cookie cannot replace a photo.
 export const importAllowed = (header: string | null, env: PilotGateEnv): boolean => {
@@ -91,12 +106,18 @@ export const signIn = async (request: Request, env: PilotGateEnv): Promise<Respo
   return new Response(null, {
     status: 303,
     headers: {
-      location: '/_emdash/admin',
+      location: editorAuthorized(email, env) ? '/_emdash/admin' : '/_pilot/preview',
       'cache-control': 'private, no-store',
       'set-cookie': `pilot-identity=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax`,
     },
   });
 };
+
+export const previewLanding = (): Response =>
+  new Response(
+    `<!doctype html><meta charset="utf-8"><title>Recipe pilot preview</title><main><h1>Signed in to look</h1><p>Open a recipe link. This sign-in cannot edit or publish.</p></main>`,
+    { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'private, no-store' } },
+  );
 
 export const deny = (message = 'Sign in to the recipe pilot.'): Response =>
   new Response(message, { status: 403, headers: { 'cache-control': 'private, no-store' } });
