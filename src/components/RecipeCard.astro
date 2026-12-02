@@ -5,11 +5,12 @@ import { cardTime, confirmedTags, exampleTitle, isFixture, type ExampleRecipe } 
 
 interface Props {
   recipe: ExampleRecipe;
+  href?: string;
   /** Favorites passes this so a card that is not a Family favorite starts hidden. */
   startHidden?: boolean;
 }
 
-const { recipe, startHidden = false } = Astro.props;
+const { recipe, href = `/recipe/${recipe.id}/`, startHidden = false } = Astro.props;
 const tags = confirmedTags(recipe);
 
 export const prerender = true;
@@ -33,7 +34,7 @@ export const prerender = true;
   </div>
   {isFixture && <span class="badge absolute right-2 top-2 border-0 bg-base-content font-bold text-base-100">Example</span>}
   <div class="card-body gap-1 p-3">
-    <h2 class="card-title text-[15px] leading-tight"><a href={`/recipe/${recipe.id}/`} class="kk-card-link">{exampleTitle(recipe)}</a></h2>
+    <h2 class="card-title text-[15px] leading-tight"><a href={href} class="kk-card-link">{exampleTitle(recipe)}</a></h2>
     <p class="font-mono text-[13px] text-kk-muted">{cardTime(recipe)}{tags.length > 0 && ` · ${tags.join(', ')}`}</p>
     <RatingBlock title={exampleTitle(recipe)} />
     <PlanBlock title={exampleTitle(recipe)} />

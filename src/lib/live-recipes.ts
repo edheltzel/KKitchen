@@ -3,7 +3,15 @@
 import { exampleRecipes, isFixture, type ExampleRecipe } from '../data/examples.ts';
 import { createRecipeStore, type RecipeBucket } from './recipe-store.ts';
 
+// Cloudflare applies _headers to static assets only.
+export const liveRecipeHeaders = {
+  'cache-control': 'private, no-store',
+  'x-robots-tag': 'noindex, nofollow',
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'same-origin',
+};
+
 export const recipesFor = async (bucket: RecipeBucket | undefined): Promise<readonly ExampleRecipe[]> => {
   if (isFixture || !bucket) return exampleRecipes;
-  return createRecipeStore(bucket).list();
+  return (await createRecipeStore(bucket).list()).filter((recipe) => recipe.approved === true);
 };

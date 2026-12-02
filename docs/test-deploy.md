@@ -4,6 +4,8 @@ Nothing is published by committing this. A person runs the deploy by hand, with 
 
 ## What gets deployed
 
+This is a record of the static preview. Do not use it for the current Worker: Favorites and Week need the recipe bucket at request time. See [Publishing](../README.md#publishing) for the current build checks.
+
 - Static files only: the built `dist` folder, served by a Cloudflare Worker with static assets. No Worker code, no D1, KV, R2, durable objects, services, routes or custom domain. See `wrangler.jsonc`.
 - The three real recipes (fried chicken, slow cooker roast, brownies) from a plain build. No example or fixture recipes, no stories, no photos of people.
 - Ratings, the week plan and ticks stay on each phone (browser storage). They are not shared: nothing is sent to the Worker, and two phones will not see each other's.
