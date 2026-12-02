@@ -4,10 +4,19 @@ const encoder = new TextEncoder();
 export interface PilotGateEnv {
   PILOT_SECRET?: string;
   PILOT_IDENTITIES?: string;
+  PILOT_WRITERS?: string;
 }
 
-const allowed = (env: PilotGateEnv): Set<string> =>
-  new Set((env.PILOT_IDENTITIES ?? '').split(',').map((email) => email.trim()).filter(Boolean));
+const listed = (value: string | undefined): Set<string> =>
+  new Set((value ?? '').split(',').map((email) => email.trim()).filter(Boolean));
+
+const allowed = (env: PilotGateEnv): Set<string> => listed(env.PILOT_IDENTITIES);
+
+export const writers = (env: PilotGateEnv): Set<string> => listed(env.PILOT_WRITERS);
+
+// Seeing a photo is not permission to replace the object a published recipe uses.
+export const mayReplacePhoto = (email: string | null, env: PilotGateEnv): boolean =>
+  email !== null && writers(env).has(email);
 
 const bytesToB64 = (bytes: ArrayBuffer): string => btoa(String.fromCharCode(...new Uint8Array(bytes)));
 

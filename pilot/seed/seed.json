@@ -16,7 +16,7 @@
       "slug": "recipes",
       "label": "Recipes",
       "labelSingular": "Recipe",
-      "supports": ["drafts", "revisions", "preview"],
+      "supports": ["drafts", "revisions", "preview", "no-scheduling"],
       "urlPattern": "/recipes/{id}",
       "routable": true,
       "titleField": "title",

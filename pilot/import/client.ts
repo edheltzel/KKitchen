@@ -11,8 +11,18 @@ interface ContentItem {
   data: { kitchen_id?: string; source_hash?: string };
 }
 
+const loopback = (origin: string): string => {
+  const url = new URL(origin);
+  const host = url.hostname.replace(/^\[|\]$/g, '');
+  if ((url.protocol === 'http:' || url.protocol === 'https:') && (host === '127.0.0.1' || host === 'localhost' || host === '::1')) {
+    return url.origin;
+  }
+  throw new Error('pilot origin must be loopback');
+};
+
 // The supported content API. Session cookies need the EmDash request header.
 export const createRestWriter = (origin: string, cookie: string): ContentWriter => {
+  const base = loopback(origin);
   const headers = { cookie, 'content-type': 'application/json', 'x-emdash-request': '1' };
   const read = async (response: Response): Promise<{ data?: { id?: string; item?: { id?: string }; items?: ContentItem[] } }> => {
     const body = await response.json() as { success?: boolean; data?: { id?: string; item?: { id?: string }; items?: ContentItem[] }; error?: { message?: string } };
@@ -24,7 +34,7 @@ export const createRestWriter = (origin: string, cookie: string): ContentWriter 
       const items: ContentItem[] = [];
       let cursor: string | undefined;
       do {
-        const url = new URL('/_emdash/api/content/recipes', origin);
+        const url = new URL('/_emdash/api/content/recipes', base);
         url.searchParams.set('status', 'all');
         url.searchParams.set('limit', '100');
         if (cursor) url.searchParams.set('cursor', cursor);
@@ -39,7 +49,7 @@ export const createRestWriter = (origin: string, cookie: string): ContentWriter 
       }));
     },
     async create(recipe: PlannedRecipe): Promise<{ id: string }> {
-      const body = await read(await fetch(new URL('/_emdash/api/content/recipes', origin), {
+      const body = await read(await fetch(new URL('/_emdash/api/content/recipes', base), {
         method: 'POST',
         headers,
         body: JSON.stringify({
@@ -61,10 +71,10 @@ export const createRestWriter = (origin: string, cookie: string): ContentWriter 
       return { id };
     },
     async publish(id: string): Promise<void> {
-      await read(await fetch(new URL(`/_emdash/api/content/recipes/${id}/publish`, origin), { method: 'POST', headers, body: '{}' }));
+      await read(await fetch(new URL(`/_emdash/api/content/recipes/${id}/publish`, base), { method: 'POST', headers, body: '{}' }));
     },
     async putPhoto(image: SnapshotImage): Promise<void> {
-      const response = await fetch(new URL('/api/pilot/photos', origin), {
+      const response = await fetch(new URL('/api/pilot/photos', base), {
         method: 'PUT',
         headers,
         body: JSON.stringify({ key: image.key, contentType: image.contentType, checksum: image.checksum, bytes: b64(image.bytes) }),

@@ -76,21 +76,27 @@ export interface StoredMapping {
 
 const bytesOf = (text: string): Uint8Array => new TextEncoder().encode(text);
 
+const arrayBuffer = (bytes: Uint8Array): ArrayBuffer => {
+  const copy = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(copy).set(bytes);
+  return copy;
+};
+
 export const sha256 = async (bytes: Uint8Array): Promise<string> => {
-  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  const digest = await crypto.subtle.digest('SHA-256', arrayBuffer(bytes));
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 };
 
-const reject = (message: string): never => {
+function reject(message: string): never {
   throw new ImportRejected(message);
-};
+}
 
 const parseOne = (name: string, text: string): ExampleRecipe => {
   let recipe: ExampleRecipe;
   try {
     recipe = recipeFromFile(text);
   } catch (error) {
-    reject(`${name}: ${error instanceof Error ? error.message : 'unreadable recipe'}`);
+    throw new ImportRejected(`${name}: ${error instanceof Error ? error.message : 'unreadable recipe'}`);
   }
   if (!recipe.id || !ID.test(recipe.id)) reject(`${name}: missing or invalid recipe id`);
   if (!recipe.name?.trim()) reject(`${name}: missing name`);
@@ -174,22 +180,23 @@ export const planSnapshot = async (snapshot: Snapshot): Promise<ImportPlan> => {
     if (recipes.some((recipe) => recipe.kitchenId === id)) continue;
     const winner = saved.get(id) ?? bundled.get(id);
     if (!winner) reject(`${id}: missing winning copy`);
-    const photoKey = winner.recipe.photo ?? null;
+    const chosen = winner;
+    const photoKey = chosen.recipe.photo ?? null;
     const supplied = photoKey ? imagesByKey.get(photoKey) : undefined;
     const photo: PhotoInventory = supplied
       ? { key: photoKey, contentType: supplied.contentType, checksum: supplied.checksum, migrated: true }
       : { key: photoKey, contentType: null, checksum: null, migrated: false };
-    const sourceHash = await sha256(bytesOf(`${winner.text}\n${photo.key ?? '-'}\n${photo.checksum ?? 'missing'}`));
+    const sourceHash = await sha256(bytesOf(`${chosen.text}\n${photo.key ?? '-'}\n${photo.checksum ?? 'missing'}`));
     recipes.push({
       kitchenId: id,
       source: saved.has(id) ? 'saved' : 'bundled',
-      sourceName: winner.name,
-      rawMarkdown: winner.text,
+      sourceName: chosen.name,
+      rawMarkdown: chosen.text,
       sourceHash,
-      recipe: winner.recipe,
-      title: winner.recipe.name,
-      notes: (winner.recipe.notes ?? []).join('\n'),
-      approved: winner.recipe.approved,
+      recipe: chosen.recipe,
+      title: chosen.recipe.name,
+      notes: (chosen.recipe.notes ?? []).join('\n'),
+      approved: chosen.recipe.approved,
       slug: `p${sourceHash.slice(0, 16)}`,
       photo,
     });

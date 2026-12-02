@@ -1,6 +1,6 @@
 {
   "extends": "astro/tsconfigs/strict",
-  "include": [".astro/types.d.ts", "src/**/*", "import/**/*"],
+  "include": [".astro/types.d.ts", "env.d.ts", "src/**/*", "import/**/*"],
   "compilerOptions": {
     "jsx": "react-jsx"
   }

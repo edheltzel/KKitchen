@@ -1,5 +1,5 @@
 import { EmDashWorker } from '@emdash-cms/cloudflare/worker';
-import { deny, identityFrom, isSignIn, signIn, signInPage, type PilotGateEnv } from './gate.ts';
+import { deny, identityFrom, isSignIn, mayReplacePhoto, signIn, signInPage, type PilotGateEnv } from './gate.ts';
 
 interface Env extends PilotGateEnv {}
 
@@ -14,7 +14,13 @@ export default class PilotWorker extends EmDashWorker {
     }
     // Type generation reads the schema, not recipes or photos. Scheduled publishing stays closed.
     if (url.pathname === '/_emdash/api/typegen') return super.fetch(request);
-    return identityFrom(request, env).then((email) => (email ? super.fetch(request) : deny()));
+    return identityFrom(request, env).then((email) => {
+      if (!email) return deny();
+      if (request.method === 'PUT' && url.pathname === '/api/pilot/photos' && !mayReplacePhoto(email, env)) {
+        return deny('Only an editor can replace a pilot photo.');
+      }
+      return super.fetch(request);
+    });
   }
 
   scheduled(): void {}

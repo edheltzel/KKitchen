@@ -25,6 +25,7 @@
   ],
   "vars": {
     "PILOT_SECRET": "local-pilot",
-    "PILOT_IDENTITIES": "editor@pilot.test,previewer@pilot.test"
+    "PILOT_IDENTITIES": "editor@pilot.test,previewer@pilot.test",
+    "PILOT_WRITERS": "editor@pilot.test"
   }
 }

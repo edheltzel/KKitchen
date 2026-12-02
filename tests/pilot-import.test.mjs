@@ -2,9 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { createRestWriter } from '../pilot/import/client.ts';
 import { applyImport, ImportRejected, planSnapshot, sha256 } from '../pilot/import/plan.ts';
 import { deny, identityFrom, signIdentity, signIn } from '../pilot/src/gate.ts';
-import { servePhoto } from '../pilot/src/photos.ts';
+import { replacePhoto, servePhoto } from '../pilot/src/photos.ts';
 
 const dir = join(import.meta.dirname, '../src/content/recipes');
 const bundled = readdirSync(dir).filter((name) => name.endsWith('.md')).map((name) => ({
@@ -140,4 +141,23 @@ test('an unapproved local identity is refused before a photo bucket read', async
   assert.equal(found.headers.get('cache-control'), 'private, no-store');
   assert.equal(found.headers.get('cdn-cache-control'), 'no-store');
   assert.deepEqual(new Uint8Array(await found.arrayBuffer()), png);
+});
+
+test('a previewer cannot replace a photo, and the importer will not send its cookie off this computer', async () => {
+  const env = {
+    PILOT_SECRET: 'local-pilot',
+    PILOT_IDENTITIES: 'editor@pilot.test,previewer@pilot.test',
+    PILOT_WRITERS: 'editor@pilot.test',
+  };
+  let writes = 0;
+  const refused = await replacePhoto('previewer@pilot.test', env, {
+    key: 'photos/fried-chicken.jpg',
+    contentType: 'image/png',
+    checksum: 'present',
+    bytes: 'aa',
+  }, async () => { writes += 1; });
+  assert.equal(refused.status, 403);
+  assert.equal(writes, 0);
+  assert.throws(() => createRestWriter('https://example.test', 'pilot-identity=local'), /loopback/);
+  assert.doesNotThrow(() => createRestWriter('http://127.0.0.1:8788', 'pilot-identity=local'));
 });
