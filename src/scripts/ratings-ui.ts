@@ -10,10 +10,24 @@ import type { UndoOffer, createUndoSlot } from './undo-slot';
 
 const $ = <T extends HTMLElement>(selector: string): T => document.querySelector<T>(selector)!;
 
-/** Prerendered pages use this cookie to choose the ratings store; the server authorizes shared requests. */
-export function signedInPerson(): Person | null {
-  const value = /(?:^|;\s*)kk-person=([^;]*)/.exec(document.cookie)?.[1];
-  return PEOPLE.find((person) => person === value) ?? null;
+const knownPerson = (value: unknown): Person | null => PEOPLE.find((person) => person === value) ?? null;
+
+function signedInPerson(): Person | null {
+  return knownPerson(/(?:^|;\s*)kk-person=([^;]*)/.exec(document.cookie)?.[1]);
+}
+
+/** The first visit to a prerendered page can skip the middleware that sets the identity cookie. */
+export async function resolveSignedInPerson(): Promise<Person | null> {
+  const signedIn = signedInPerson();
+  if (signedIn) return signedIn;
+  try {
+    const response = await fetch('/api/who', { cache: 'no-store' });
+    if (!response.ok) return null;
+    const { person }: { person?: unknown } = await response.json();
+    return knownPerson(person);
+  } catch {
+    return null;
+  }
 }
 
 /** `cards` are the elements with a data-id that hold a RatingBlock; clicks are handled once, on `root`. */
@@ -22,10 +36,12 @@ export function mountRatings({
   cards: elements,
   slot,
   inlinePicker,
+  signedIn = signedInPerson(),
 }: {
   root: HTMLElement;
   cards: HTMLElement[];
   slot: ReturnType<typeof createUndoSlot>;
+  signedIn?: Person | null;
   /** When given, a rating tap with nobody picked opens this Ed / Kristina row in place, instead of scrolling to the bottom picker. */
   inlinePicker?: HTMLElement;
 }) {
@@ -41,7 +57,6 @@ export function mountRatings({
   }));
 
   const storage = phoneStorage();
-  const signedIn = signedInPerson();
   const identity = signedIn ? { get: () => signedIn, set: () => {} } : createIdentity(storage);
   const sharedStore = {
     async load() {

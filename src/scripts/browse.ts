@@ -18,11 +18,12 @@ import {
 } from './browse-state';
 import { pageSession, phoneStorage } from './phone-storage';
 import { localCopy } from './import-local';
-import { mountRatings, signedInPerson } from './ratings-ui';
+import { mountRatings, resolveSignedInPerson } from './ratings-ui';
 import { mountUndoSlot } from './undo-mount';
 import { mountPlanSheet } from "./plan-ui";
 
-if (signedInPerson() && localCopy(phoneStorage()) && !pageSession().getItem('kk:import-declined')) {
+const signedIn = await resolveSignedInPerson();
+if (signedIn && localCopy(phoneStorage()) && !pageSession().getItem('kk:import-declined')) {
   location.assign('/import/');
 }
 
@@ -98,7 +99,7 @@ const cards = [...document.querySelectorAll<HTMLElement>('#recipe-grid article')
 
 // The ratings buttons, picker, banner and Undo offer are drawn by ratings-ui.ts (shared with the recipe page).
 const slot = mountUndoSlot({ bar: $('#undo-bar'), stack: $('#bottom-stack'), text: $('#undo-text'), button: $('#undo-button') });
-const { controller } = mountRatings({ root: $('#recipe-grid'), cards: cards.map((c) => c.el), slot });
+const { controller } = mountRatings({ root: $('#recipe-grid'), cards: cards.map((c) => c.el), slot, signedIn });
 mountPlanSheet({ cards: cards.map((c) => c.el), names: new Map(cards.map((c) => [c.el.dataset.id!, c.el.dataset.name!])), slot });
 
 let state: BrowseState = parseState(location.search, options);
