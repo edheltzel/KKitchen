@@ -1,0 +1,30 @@
+{
+  "name": "kriskitchen-recipe-pilot",
+  "main": "./src/worker.ts",
+  "compatibility_date": "2026-10-25",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "kriskitchen-recipe-pilot",
+      "database_id": "local-recipe-pilot"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "MEDIA",
+      "bucket_name": "kriskitchen-recipe-pilot-media"
+    }
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "SESSION",
+      "id": "local-recipe-pilot-session"
+    }
+  ],
+  "vars": {
+    "PILOT_SECRET": "local-pilot",
+    "PILOT_IDENTITIES": "editor@pilot.test,previewer@pilot.test"
+  }
+}

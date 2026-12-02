@@ -26,6 +26,10 @@ npm run build
 - Time: the card and the meta line show prep + cook. A wait (the fried chicken marinate) is a note, not part of that total. A note with no prep time (the brownies) has `prep: 0`, and the meta line then leaves prep out.
 - The week plan offers every recipe on every dinner day. `meal` is not used there, so the brownies (a snack) can be planned like a dinner.
 
+## Local recipe pilot
+
+`npm run pilot` starts a separate editor on `127.0.0.1:8788`. It has its own database and photo bucket, and it does not read or write the kitchen's recipes, photos, or cooking records. There is no deploy command. Sign in with `editor@pilot.test` or `previewer@pilot.test`. Publishing a draft changes only that local copy.
+
 ## Publishing
 
 - `npm test` leaves the example fixture in `dist`, so a deploy must never go straight after it. Run `npm test && rm -rf dist && npm run build`, then deploy.
