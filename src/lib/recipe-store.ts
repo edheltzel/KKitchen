@@ -2,20 +2,17 @@
 // starting set; a save from the form writes here, so the other person sees it on the next request.
 import { stringify } from 'yaml';
 import { recipeFromFile } from './recipe-file.ts';
-import type { ExampleRecipe, Ingredient, Step } from '../data/examples.ts';
+import type { ExampleRecipe } from '../data/examples.ts';
 
-export interface RecipeInput {
+type RecipeStructure = Pick<ExampleRecipe, 'groups' | 'steps'>;
+
+export type RecipeInput = {
   id: string;
   name: string;
   minutes: number;
   meal: string;
-  ingredients: string;
-  method: string;
-  /** The recipe being edited, so a save keeps its prep, source, notes and tags instead of blanking them. */
-  previous?: ExampleRecipe;
-  /** A new photo from the form. Without one, an edit keeps the recipe's photo. */
   photo?: PhotoUpload;
-}
+} & ({ ingredients: string; method: string; previous?: never } | (RecipeStructure & { previous: ExampleRecipe }));
 
 export interface PhotoUpload {
   type: string;
@@ -52,23 +49,20 @@ export class RecipeRejected extends Error {
 
 const lines = (text: string): string[] => text.split('\n').map((line) => line.trim()).filter(Boolean);
 
-// The form is plain text. One ingredient per line becomes the group the page renders, and the search list.
-const ingredientsOf = (text: string): { ingredients: string[]; groups: { items: Ingredient[] }[] } => {
-  const items = lines(text).map((text, i) => ({ id: `i${i + 1}`, text }));
-  return { ingredients: items.map((item) => item.text), groups: [{ items }] };
-};
-
-const stepsOf = (text: string): Step[] => lines(text).map((text) => ({ text }));
+const newStructure = (ingredients: string, method: string): RecipeStructure => ({
+  groups: [{ items: lines(ingredients).map((text, i) => ({ id: `i${i + 1}`, text })) }],
+  steps: lines(method).map((text) => ({ text })),
+});
 
 export const checkRecipe = (input: RecipeInput): ExampleRecipe => {
   if (!ID.test(input.id)) throw new RecipeRejected('A recipe needs an id of lowercase letters, numbers and dashes.');
   if (!input.name.trim()) throw new RecipeRejected('A recipe needs a name.');
   if (!MEALS.includes(input.meal)) throw new RecipeRejected('A recipe needs a meal: breakfast, lunch, dinner or snack.');
-  const { ingredients, groups } = ingredientsOf(input.ingredients);
-  if (ingredients.length === 0) throw new RecipeRejected('A recipe needs at least one ingredient.');
-  const steps = stepsOf(input.method);
-  if (steps.length === 0) throw new RecipeRejected('A recipe needs at least one step.');
   const previous = input.previous;
+  const { groups, steps } = input.previous ? input : newStructure(input.ingredients, input.method);
+  const ingredients = groups.flatMap((group) => group.items.map((item) => item.text));
+  if (ingredients.length === 0) throw new RecipeRejected('A recipe needs at least one ingredient.');
+  if (steps.length === 0) throw new RecipeRejected('A recipe needs at least one step.');
   return {
     ...(previous ?? {}),
     id: input.id,
@@ -94,7 +88,9 @@ const fileFor = (recipe: ExampleRecipe): string => {
 
 export interface RecipeBucket {
   get(key: string): Promise<{ text(): Promise<string> } | null>;
-  put(key: string, value: string | ArrayBuffer, options?: { httpMetadata: { contentType: string } }): Promise<unknown>;
+  head(key: string): Promise<{ etag: string } | null>;
+  put(key: string, value: string | ArrayBuffer, options?: { httpMetadata?: { contentType: string }; onlyIf?: { etagMatches?: string; etagDoesNotMatch?: string } }): Promise<unknown>;
+  delete(key: string): Promise<void>;
   list(options?: { cursor?: string }): Promise<{ objects: { key: string }[]; truncated?: boolean; cursor?: string }>;
 }
 
@@ -137,17 +133,20 @@ export const createRecipeStore = (bucket: RecipeBucket) => ({
     const ids = new Set([...seeded.map((recipe) => recipe.id), ...saved.keys()]);
     return [...ids].map((id) => saved.get(id) ?? seeded.find((recipe) => recipe.id === id)!);
   },
-  async save(input: RecipeInput): Promise<ExampleRecipe> {
+  async save(input: RecipeInput, etag?: string): Promise<ExampleRecipe> {
     const checked = checkRecipe(input);
     const photo = input.photo;
-    if (!photo) {
-      await bucket.put(`${checked.id}.md`, fileFor(checked));
-      return checked;
+    const photoKey = photo && `photos/${checked.id}-${crypto.randomUUID()}.${checkPhoto(photo)}`;
+    if (photo && photoKey) await bucket.put(photoKey, photo.data, { httpMetadata: { contentType: photo.type } });
+    const recipe = photoKey ? { ...checked, photo: photoKey } : checked;
+    const onlyIf = etag === undefined ? { etagDoesNotMatch: '*' } : { etagMatches: etag };
+    const written = await bucket.put(`${recipe.id}.md`, fileFor(recipe), { onlyIf });
+    if (written === null) {
+      if (photoKey) await bucket.delete(photoKey);
+      throw new RecipeRejected(input.previous
+        ? 'This recipe changed since you opened it. Reopen the editor and try again.'
+        : 'A recipe already uses this ID. Please choose a different ID.');
     }
-    const key = `photos/${checked.id}-${Date.now()}.${checkPhoto(photo)}`;
-    await bucket.put(key, photo.data, { httpMetadata: { contentType: photo.type } });
-    const recipe = { ...checked, photo: key };
-    await bucket.put(`${recipe.id}.md`, fileFor(recipe));
     return recipe;
   },
 });

@@ -1,0 +1,79 @@
+---
+interface Props {
+  prefix: string;
+  kind: 'ingredient' | 'step';
+  rows: readonly { key: string; text: string }[];
+}
+const { prefix, kind, rows } = Astro.props;
+const label = kind === 'ingredient' ? 'Ingredient' : 'Step';
+---
+<div data-recipe-rows data-prefix={prefix} data-label={label}>
+  <ol class="grid list-decimal gap-2 pl-6">
+    {rows.map((row, index) => (
+      <li>
+        <div class="flex items-start gap-1">
+          <textarea name={`${prefix}${row.key}`} aria-label={`${label} ${index + 1}`} rows={kind === 'ingredient' ? 2 : 3} class="textarea textarea-bordered min-h-11 min-w-0 flex-1 field-sizing-content">{row.text}</textarea>
+          <button type="button" data-move="up" class="btn btn-ghost btn-square size-11" aria-label={`Move ${kind} up`} hidden disabled={index === 0}>
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m3 10 5-5 5 5" /></svg>
+          </button>
+          <button type="button" data-move="down" class="btn btn-ghost btn-square size-11" aria-label={`Move ${kind} down`} hidden disabled={index === rows.length - 1}>
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m3 6 5 5 5-5" /></svg>
+          </button>
+        </div>
+      </li>
+    ))}
+  </ol>
+  <button type="button" data-add class="btn btn-outline mt-2 min-h-11" hidden>Add {kind}</button>
+</div>
+
+<script>
+  for (const container of document.querySelectorAll<HTMLElement>('[data-recipe-rows]')) {
+    const list = container.querySelector('ol');
+    const add = container.querySelector<HTMLButtonElement>('[data-add]');
+    const first = list?.querySelector('li');
+    if (!list || !add || !first || !container.dataset.prefix) continue;
+    const { prefix, label } = container.dataset;
+    add.hidden = false;
+
+    function updateRows() {
+      const rows = Array.from(container.querySelectorAll('li'));
+      rows.forEach((row, index) => {
+        row.querySelector('textarea')?.setAttribute('aria-label', `${label} ${index + 1}`);
+        const up = row.querySelector<HTMLButtonElement>('[data-move="up"]');
+        const down = row.querySelector<HTMLButtonElement>('[data-move="down"]');
+        if (up) {
+          up.hidden = false;
+          up.disabled = index === 0;
+        }
+        if (down) {
+          down.hidden = false;
+          down.disabled = index === rows.length - 1;
+        }
+      });
+    }
+
+    updateRows();
+
+    add.addEventListener('click', () => {
+      const row = first.cloneNode(true);
+      if (!(row instanceof HTMLLIElement)) return;
+      const field = row.querySelector('textarea');
+      if (!field) return;
+      field.name = prefix;
+      field.value = '';
+      list.append(row);
+      updateRows();
+      field.focus();
+    });
+
+    list.addEventListener('click', (event) => {
+      const button = event.target instanceof Element ? event.target.closest<HTMLButtonElement>('[data-move]') : null;
+      const row = button?.closest('li');
+      if (!button || !row) return;
+      if (button.dataset.move === 'up') row.previousElementSibling?.before(row);
+      if (button.dataset.move === 'down') row.nextElementSibling?.after(row);
+      updateRows();
+      (button.disabled ? row.querySelector('textarea') : button)?.focus();
+    });
+  }
+</script>

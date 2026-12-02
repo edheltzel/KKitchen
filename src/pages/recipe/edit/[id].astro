@@ -1,6 +1,8 @@
 ---
 import { env } from 'cloudflare:workers';
 import Base from '../../../layouts/Base.astro';
+import RecipeEditRows from '../../../components/RecipeEditRows.astro';
+import { recipeEditVersion } from '../../../lib/recipe-edit';
 import { createRecipeStore } from '../../../lib/recipe-store';
 
 export const prerender = false;
@@ -9,6 +11,7 @@ const meals = ['breakfast', 'lunch', 'dinner', 'snack'];
 const store = createRecipeStore(env.RECIPES);
 const recipe = (await store.list()).find((item) => item.id === Astro.params.id);
 if (!recipe) return new Response(null, { status: 404 });
+const version = await recipeEditVersion(recipe);
 ---
 
 <Base title={`Edit ${recipe.name} · Kris's Kitchen`} active="recipes">
@@ -16,6 +19,7 @@ if (!recipe) return new Response(null, { status: 404 });
   <h1 class="mt-1 text-3xl font-extrabold tracking-tight">Edit recipe</h1>
   <form method="post" action="/api/recipes" enctype="multipart/form-data" class="kk-form mt-4 grid gap-4">
     <input type="hidden" name="id" value={recipe.id} />
+    <input type="hidden" name="version" value={version} />
     <label class="grid gap-1">
       <span class="text-[13px] font-bold">Name</span>
       <input name="name" required value={recipe.name} class="input input-bordered h-12 w-full" />
@@ -32,14 +36,22 @@ if (!recipe) return new Response(null, { status: 404 });
         <input name="minutes" type="number" min="0" value={recipe.minutes} class="input input-bordered h-12 w-full" />
       </label>
     </div>
-    <label class="grid gap-1">
-      <span class="text-[13px] font-bold">Ingredients, one per line</span>
-      <textarea name="ingredients" required rows="6" class="textarea textarea-bordered w-full">{recipe.groups.flatMap((group) => group.items).map((item) => item.text).join('\n')}</textarea>
-    </label>
-    <label class="grid gap-1">
-      <span class="text-[13px] font-bold">Method, one step per line</span>
-      <textarea name="method" required rows="8" class="textarea textarea-bordered w-full">{recipe.steps.map((step) => step.text).join('\n')}</textarea>
-    </label>
+    <p class="text-[13px] text-kk-muted">To remove an ingredient or step, clear its text before saving.</p>
+    <div class="grid items-start gap-6 md:grid-cols-2 md:gap-8">
+      <section aria-labelledby="edit-ingredients" class="grid min-w-0 gap-3">
+        <h2 id="edit-ingredients" class="text-xl font-extrabold">Ingredients</h2>
+        {recipe.groups.map((group, index) => (
+          <fieldset class="min-w-0">
+            {group.title && <legend class="mb-2 text-[13px] font-bold">{group.title}</legend>}
+            <RecipeEditRows prefix={`ingredient-${index}:`} kind="ingredient" rows={group.items.map((item) => ({ key: item.id, text: item.text }))} />
+          </fieldset>
+        ))}
+      </section>
+      <section aria-labelledby="edit-method" class="grid min-w-0 gap-3">
+        <h2 id="edit-method" class="text-xl font-extrabold">Method</h2>
+        <RecipeEditRows prefix="step:" kind="step" rows={recipe.steps.map((step, index) => ({ key: String(index), text: step.text }))} />
+      </section>
+    </div>
     <label class="grid gap-1">
       <span class="text-[13px] font-bold">{recipe.photo ? 'Photo, leave empty to keep this one' : 'Photo, optional'}</span>
       {recipe.photo && <img src={`/${recipe.photo}`} alt="" class="kk-form-photo" />}

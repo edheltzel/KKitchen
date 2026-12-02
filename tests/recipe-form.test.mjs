@@ -1,18 +1,32 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRecipeStore, RecipeRejected } from '../src/lib/recipe-store.ts';
+import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { createRecipeStore } from '../src/lib/recipe-store.ts';
+import { readRecipeEdit, recipeEditVersion } from '../src/lib/recipe-edit.ts';
 
 // A bucket in memory, standing in for the RECIPES bucket the endpoint writes to.
 const memoryBucket = () => {
   const objects = new Map();
+  const etagOf = (value) => createHash('md5').update(typeof value === 'string' ? value : Buffer.from(value)).digest('hex');
   return {
     objects,
     async get(key) {
       const value = objects.get(key);
       return value === undefined ? null : { text: async () => value };
     },
-    async put(key, value) {
+    async head(key) {
+      return objects.has(key) ? { etag: etagOf(objects.get(key)) } : null;
+    },
+    async put(key, value, options) {
+      const match = options?.onlyIf?.etagMatches;
+      const absent = options?.onlyIf?.etagDoesNotMatch === '*';
+      const current = objects.get(key);
+      if ((absent && current !== undefined) || (match && (current === undefined || match !== etagOf(current)))) return null;
       objects.set(key, value);
+    },
+    async delete(key) {
+      objects.delete(key);
     },
     async list() {
       return { objects: [...objects.keys()].map((key) => ({ key })) };
@@ -29,12 +43,10 @@ const soup = {
   method: 'Chop the onion.\nSimmer everything.',
 };
 
-test('posting a recipe writes it to the bucket and reading it back gives the same recipe', async () => {
+test('saving a new recipe makes it available to read back', async () => {
   const bucket = memoryBucket();
   const store = createRecipeStore(bucket);
   const saved = await store.save(soup);
-  assert.equal(bucket.objects.has('tomato-soup.md'), true);
-
   const read = (await store.list()).find((recipe) => recipe.id === saved.id);
   assert.ok(read);
   assert.equal(read.name, 'Tomato soup');
@@ -43,48 +55,134 @@ test('posting a recipe writes it to the bucket and reading it back gives the sam
   assert.equal(read.approved, true);
 });
 
-const jpeg = { type: 'image/jpeg', size: 3, data: new Uint8Array([1, 2, 3]).buffer };
+const icon = await readFile(new URL('../public/favicon.ico', import.meta.url));
+const photo = { type: 'image/png', size: icon.byteLength, data: Uint8Array.from(icon).buffer };
 
 test('a recipe saved with a photo stores the photo under photos/ and the list still reads only recipes', async () => {
-const bucket = memoryBucket();
-const store = createRecipeStore(bucket);
-const saved = await store.save({ ...soup, photo: jpeg });
-assert.match(saved.photo, /^photos\/tomato-soup-\d+\.jpg$/);
-assert.equal(bucket.objects.get(saved.photo), jpeg.data);
-const read = (await store.list()).find((recipe) => recipe.id === 'tomato-soup');
-assert.equal(read.photo, saved.photo);
+  const bucket = memoryBucket();
+  const store = createRecipeStore(bucket);
+  const saved = await store.save({ ...soup, photo });
+  assert.match(saved.photo, /^photos\/tomato-soup-[a-f0-9-]+\.png$/);
+  assert.deepEqual(bucket.objects.get(saved.photo), photo.data);
+  const read = (await store.list()).find((recipe) => recipe.id === 'tomato-soup');
+  assert.equal(read.photo, saved.photo);
 });
 
 test('an edit without a new photo keeps the old one', async () => {
-const store = createRecipeStore(memoryBucket());
-const first = await store.save({ ...soup, photo: jpeg });
-const edited = await store.save({ ...soup, name: 'Red soup', previous: first });
-assert.equal(edited.photo, first.photo);
+  const bucket = memoryBucket();
+  const store = createRecipeStore(bucket);
+  const first = await store.save({ ...soup, photo });
+  const { etag } = await bucket.head(`${first.id}.md`);
+  await store.save({ ...soup, name: 'Red soup', previous: first, groups: first.groups, steps: first.steps }, etag);
+  const read = (await store.list()).find((recipe) => recipe.id === first.id);
+  assert.equal(read.photo, first.photo);
 });
 
 test('a photo that is not an image, or is over 10 MB, is refused and nothing is saved', async () => {
-const bucket = memoryBucket();
-const store = createRecipeStore(bucket);
-await assert.rejects(store.save({ ...soup, photo: { ...jpeg, type: 'image/heic' } }), RecipeRejected);
-await assert.rejects(store.save({ ...soup, photo: { ...jpeg, size: 11 * 1024 * 1024 } }), RecipeRejected);
-assert.equal(bucket.objects.size, 0);
+  const bucket = memoryBucket();
+  const store = createRecipeStore(bucket);
+  const svg = await readFile(new URL('../public/favicon.svg', import.meta.url));
+  await assert.rejects(store.save({ ...soup, photo: { type: 'image/svg+xml', size: svg.byteLength, data: Uint8Array.from(svg).buffer } }), /needs to be a JPEG/);
+  await assert.rejects(store.save({ ...soup, photo: { ...photo, size: 11 * 1024 * 1024 } }), /at most 10 MB/);
+  assert.equal(bucket.objects.size, 0);
 });
 
 test('a recipe with no name is rejected and nothing is written', async () => {
   const bucket = memoryBucket();
   const store = createRecipeStore(bucket);
-  await assert.rejects(store.save({ ...soup, name: '   ' }), RecipeRejected);
+  await assert.rejects(store.save({ ...soup, name: '   ' }), /needs a name/);
   assert.equal(bucket.objects.size, 0);
 });
 
-test('editing a recipe keeps its source, notes and prep', async () => {
+async function editForm(recipe) {
+  const form = new FormData();
+  form.set('version', await recipeEditVersion(recipe));
+  recipe.groups.forEach((group, i) => {
+    for (const item of group.items) form.set(`ingredient-${i}:${item.id}`, item.text);
+  });
+  recipe.steps.forEach((step, i) => form.set(`step:${i}`, step.text));
+  return form;
+}
+
+// The recipe editor must preserve the IDs saved by the checklist and the links shown under Use now.
+test('a title edit keeps source, notes and prep, and retains the ingredient IDs and step links used by cooking mode', async () => {
   const store = createRecipeStore(memoryBucket());
-  const previous = { ...soup, source: 'https://example.com/soup', notes: ['Best the next day'], prep: 10, serves: 4, tags: [], approved: true, groups: [], steps: [] };
-  const saved = await store.save({ ...soup, name: 'Tomato soup, revised', previous });
-  assert.equal(saved.source, 'https://example.com/soup');
-  assert.deepEqual(saved.notes, ['Best the next day']);
-  assert.equal(saved.prep, 10);
-  assert.equal(saved.name, 'Tomato soup, revised');
+  const recipes = await store.list();
+  for (const previous of recipes) {
+    const name = `${previous.name}, revised`;
+    const edit = await readRecipeEdit(previous, await editForm(previous));
+    await store.save({ id: previous.id, name, minutes: previous.minutes, meal: previous.meal, previous, ...edit });
+    const read = (await store.list()).find((recipe) => recipe.id === previous.id);
+    assert.equal(read.name, name);
+    assert.equal(read.source, previous.source);
+    assert.deepEqual(read.notes, previous.notes);
+    assert.equal(read.prep, previous.prep);
+    assert.deepEqual(read.groups, previous.groups, `${previous.id}: ingredient groups and IDs`);
+    assert.deepEqual(read.steps, previous.steps, `${previous.id}: cooking step links`);
+  }
+});
+
+test('changing, moving and removing rows keeps the links of the remaining rows', async () => {
+  const store = createRecipeStore(memoryBucket());
+  const previous = (await store.list()).find((recipe) => recipe.id === 'fried-chicken');
+  const form = await editForm(previous);
+  form.set('ingredient-0:milk', '4 cups milk');
+  form.set('ingredient-0:marinade-salt', '');
+  form.append('ingredient-0:', '2 teaspoons salt');
+  form.set('step:1', '');
+  const firstStep = 'Whisk together the milk, white vinegar, salt and pepper. Add the chicken and refrigerate.';
+  form.delete('step:0');
+  form.append('step:0', firstStep);
+  form.append('step:', 'Serve with lemon wedges.');
+
+  const edit = await readRecipeEdit(previous, form);
+  await store.save({ id: previous.id, name: previous.name, minutes: previous.minutes, meal: previous.meal, previous, ...edit });
+  const read = (await store.list()).find((recipe) => recipe.id === previous.id);
+  const marinade = read.groups.find((group) => group.title === 'Marinade');
+  assert.deepEqual(marinade.items.find((item) => item.id === 'milk'), { id: 'milk', text: '4 cups milk' });
+  assert.equal(marinade.items.some((item) => item.id === 'marinade-salt'), false);
+  assert.equal(marinade.items.at(-1).text, '2 teaspoons salt');
+  assert.ok(!previous.groups.some((group) => group.items.some((item) => item.id === marinade.items.at(-1).id)));
+  assert.deepEqual(read.groups.find((group) => group.title === 'Breading'), previous.groups.find((group) => group.title === 'Breading'));
+  assert.deepEqual(read.steps, [
+    ...previous.steps.slice(2),
+    { text: firstStep, uses: ['milk', 'white-vinegar', 'marinade-pepper', 'chicken-thighs', 'drumsticks'] },
+    { text: 'Serve with lemon wedges.' },
+  ]);
+});
+
+test('omitting a field is not mistaken for deliberately clearing it', async () => {
+  const previous = (await createRecipeStore(memoryBucket()).list()).find((recipe) => recipe.id === 'fried-chicken');
+  const form = await editForm(previous);
+  form.delete('ingredient-0:milk');
+  await assert.rejects(readRecipeEdit(previous, form), /missing an ingredient or step/);
+});
+
+test('a stale form cannot attach its step links to a newer version of the recipe', async () => {
+  const store = createRecipeStore(memoryBucket());
+  const previous = (await store.list()).find((recipe) => recipe.id === 'fried-chicken');
+  const stale = await editForm(previous);
+  const edit = await editForm(previous);
+  edit.set('step:0', '');
+  await store.save({ id: previous.id, name: previous.name, minutes: previous.minutes, meal: previous.meal, previous, ...await readRecipeEdit(previous, edit) });
+  const current = (await store.list()).find((recipe) => recipe.id === previous.id);
+  await assert.rejects(readRecipeEdit(current, stale), /changed since you opened it/);
+});
+
+test('a save that loses a recipe write conflict leaves the winning recipe and photo intact', async () => {
+  const bucket = memoryBucket();
+  const store = createRecipeStore(bucket);
+  const previous = (await store.list()).find((recipe) => recipe.id === 'fried-chicken');
+  const edit = { id: previous.id, name: previous.name, minutes: previous.minutes, meal: previous.meal, previous, groups: previous.groups, steps: previous.steps };
+  await store.save({ ...edit, name: 'Fried Chicken, first save' });
+  await assert.rejects(store.save({ ...edit, name: 'Fried Chicken, stale first save' }), /changed since you opened it/);
+  const { etag } = await bucket.head(`${previous.id}.md`);
+  const winner = await store.save({ ...edit, name: 'Fried Chicken, with photo', photo }, etag);
+  await assert.rejects(store.save({ ...edit, name: 'Fried Chicken, stale photo', photo }, etag), /changed since you opened it/);
+  const saved = (await store.list()).find((recipe) => recipe.id === previous.id);
+  assert.equal(saved.name, 'Fried Chicken, with photo');
+  assert.equal(saved.photo, winner.photo);
+  assert.deepEqual([...bucket.objects.keys()].filter((key) => key.startsWith('photos/')), [winner.photo]);
 });
 
 test('a recipe with no ingredient is rejected', async () => {
