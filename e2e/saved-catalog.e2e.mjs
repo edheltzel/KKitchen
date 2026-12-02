@@ -1,17 +1,16 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createTestHarness } from 'wrangler';
-import { recipeFromFile } from '../src/lib/recipe-file.ts';
 import { startHarness } from './harness.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const temp = process.env.KK_REAL_DIST ? null : mkdtempSync(join(tmpdir(), 'kk-saved-catalog-'));
 const dist = resolve(process.env.KK_REAL_DIST ?? temp);
-const chicken = recipeFromFile(readFileSync(join(root, 'src/content/recipes/fried-chicken.md'), 'utf8'));
+const chicken = 'fried-chicken';
 const salad = 'lemon-chickpea-salad';
 const savedNames = ['Crispy Buttermilk Chicken', 'Lemon Chickpea Salad'];
 let worker;
@@ -37,7 +36,7 @@ try {
     for (const person of ['ed', 'kristina']) await post('/api/ratings', JSON.stringify({ recipeId, person, value: 'loved' }), 200);
   };
   const save = (recipe) => post('/api/recipes', new URLSearchParams(recipe), 303);
-  await love(chicken.id);
+  await love(chicken);
 
   h = await startHarness({ dist });
   const { send, waitFor, text, click, ev, check } = h;
@@ -56,13 +55,16 @@ try {
   // A rename must keep the existing favorite and dinner, not ask either person to add them again.
   await goto('/week/', exists(add(0)));
   await click(add(0));
-  await click(option(chicken.id));
+  await click(option(chicken));
   assert.equal(await text(name(0)), 'Fried Chicken');
-  await save({
-    id: chicken.id, name: savedNames[0], meal: chicken.meal, minutes: chicken.minutes,
-    ingredients: chicken.groups.flatMap(({ items }) => items.map(({ text }) => text)).join('\n'),
-    method: chicken.steps.map(({ text }) => text).join('\n'),
-  });
+  await goto(`/recipe/edit/${chicken}/`, exists('form[action="/api/recipes"] input[name="name"]'));
+  const editStatus = await ev(`(async () => {
+    const form = document.querySelector('form[action="/api/recipes"]');
+    const data = new FormData(form);
+    data.set('name', ${JSON.stringify(savedNames[0])});
+    return (await fetch(form.action, { method: form.method, body: data })).status;
+  })()`);
+  assert.equal(editStatus, 200, 'the rename submitted through the recipe editor');
   await save({
     id: salad, name: savedNames[1], meal: 'lunch', minutes: 15,
     ingredients: '1 can chickpeas, drained\n1 lemon\n2 tablespoons olive oil\n1 handful chopped parsley',
@@ -70,10 +72,10 @@ try {
   });
   await love(salad);
 
-  await goto('/favorites/', exists(favorite(chicken.id)));
-  compareNames('Family favorites show the latest title and the loved saved-only recipe', await Promise.all([text(favorite(chicken.id)), text(favorite(salad))]));
+  await goto('/favorites/', exists(favorite(chicken)));
+  compareNames('Family favorites show the latest title and the loved saved-only recipe', await Promise.all([text(favorite(chicken)), text(favorite(salad))]));
   for (const [id, index, label] of [
-    [chicken.id, 0, 'The renamed Favorites card opens the current recipe'],
+    [chicken, 0, 'The renamed Favorites card opens the current recipe'],
     [salad, 1, 'The saved-only Favorites card opens its recipe'],
   ]) {
     if (await text(favorite(id))) {
@@ -85,7 +87,7 @@ try {
       await send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...point });
       const title = await waitFor('location.pathname.startsWith("/recipe/") && document.readyState === "complete" && document.querySelector("h1")?.textContent.trim()');
       check(label, title === savedNames[index], title);
-      await goto('/favorites/', exists(favorite(chicken.id)));
+      await goto('/favorites/', exists(favorite(chicken)));
     } else {
       check(label, false, 'recipe missing from Favorites');
     }
@@ -94,7 +96,7 @@ try {
   check('The already planned dinner keeps its place and takes its saved name', (await text(name(0))) === savedNames[0], await text(name(0)));
   await click(add(1));
   assert.ok(await waitFor('document.querySelector("#add-sheet").open'), 'the dinner picker opens');
-  compareNames('The open dinner picker shows both saved names', await Promise.all([chicken.id, salad].map((id) => text(`${option(id)} span:first-child`))));
+  compareNames('The open dinner picker shows both saved names', await Promise.all([chicken, salad].map((id) => text(`${option(id)} span:first-child`))));
   if (await ev(exists(option(salad)))) {
     await click(option(salad));
     await goto('/week/?week=2026-10-29', exists(name(0)));
