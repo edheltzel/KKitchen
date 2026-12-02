@@ -1,5 +1,5 @@
 import { EmDashWorker } from '@emdash-cms/cloudflare/worker';
-import { deny, identityFrom, importAllowed, isSignIn, mayOpenEditorSession, previewLanding, signIn, signInPage, type PilotGateEnv } from './gate.ts';
+import { deny, editorFrom, identityFrom, importAllowed, isPrivatePhoto, isSignIn, mayOpenEditorSession, previewLanding, privatePhotoHeaders, signIn, signInPage, withoutEditorContext, type PilotGateEnv } from './gate.ts';
 
 interface Env extends PilotGateEnv {}
 
@@ -14,14 +14,18 @@ export default class PilotWorker extends EmDashWorker {
     }
     // Type generation reads the schema, not recipes or photos. Scheduled publishing stays closed.
     if (url.pathname === '/_emdash/api/typegen') return super.fetch(request);
-    return identityFrom(request, env).then((email) => {
+    return identityFrom(request, env).then(async (email) => {
       if (!email) return deny();
       if (request.method === 'GET' && url.pathname === '/_pilot/preview') return previewLanding();
-      if (!mayOpenEditorSession(url, request.method, email, env)) return deny('A previewer cannot edit or publish.');
+      const editor = await editorFrom(request, env);
+      if (!mayOpenEditorSession(url, editor)) return deny('A previewer cannot edit or publish.');
       if (request.method === 'PUT' && url.pathname === '/api/pilot/photos' && !importAllowed(request.headers.get('x-pilot-import'), env)) {
         return deny('Only the local importer can replace a pilot photo.');
       }
-      return super.fetch(request);
+      const next = editor ? request : withoutEditorContext(request);
+      const response = await super.fetch(next);
+      if (!isPrivatePhoto(url)) return response;
+      return new Response(response.body, { status: response.status, statusText: response.statusText, headers: privatePhotoHeaders(response.headers) });
     });
   }
 

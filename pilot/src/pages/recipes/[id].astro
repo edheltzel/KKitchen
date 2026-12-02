@@ -1,36 +1,23 @@
 ---
 export const prerender = false;
 import { getEmDashEntry } from 'emdash';
-import { recipeEditSurface } from '../../editing.ts';
+import { renderRecipeArticle, type RecipeArticleEntry } from '../../recipe-article.ts';
 
 const id = Astro.params.id ?? '';
 const { entry, isPreview, error } = await getEmDashEntry('recipes', id);
 if (error) throw error;
 if (!entry) return new Response('No recipe.', { status: 404, headers: { 'cache-control': 'private, no-store' } });
-const data = entry.data as {
-  title?: string;
-  notes?: string;
-  kitchen_id?: string;
-  payload?: {
-    groups?: { title?: string; items: { id: string; text: string }[] }[];
-    steps?: { text: string }[];
-    meal?: string;
-    serves?: number;
-    minutes?: number;
-  };
-  photo_inventory?: { key?: string | null; migrated?: boolean };
-};
-const payload = data.payload ?? {};
-const photo = data.photo_inventory;
-const letter = (data.title ?? '?').charAt(0);
-const editRef = entry.edit.title?.['data-emdash-ref'];
-const editMode = typeof editRef === 'string';
-const entryId = editMode ? (JSON.parse(editRef) as { id: string }).id : entry.id;
-const surface = recipeEditSurface({
-  editMode,
-  entryId,
-  title: data.title ?? '',
-  notes: data.notes ?? '',
+const titleRef = entry.edit.title?.['data-emdash-ref'];
+const entryRef = entry.edit['data-emdash-ref'];
+const editing = typeof titleRef === 'string';
+const draftEntryId = editing ? (JSON.parse(titleRef) as { id: string }).id : '';
+const article = renderRecipeArticle({
+  id: entry.id,
+  edit: {
+    ...(typeof entryRef === 'string' ? { 'data-emdash-ref': entryRef } : {}),
+    ...(typeof titleRef === 'string' ? { title: { 'data-emdash-ref': titleRef } } : {}),
+  },
+  data: entry.data as RecipeArticleEntry['data'],
 });
 Astro.response.headers.set('cache-control', 'private, no-store');
 Astro.response.headers.set('cdn-cache-control', 'no-store');
@@ -38,7 +25,7 @@ Astro.response.headers.set('cdn-cache-control', 'no-store');
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>{data.title}</title>
+    <title>{entry.data.title}</title>
   </head>
   <body>
     <style>
@@ -46,61 +33,35 @@ Astro.response.headers.set('cdn-cache-control', 'no-store');
       form[data-notes-editor] textarea { width: 100%; box-sizing: border-box; }
     </style>
     {isPreview && <p data-preview="draft">Draft preview</p>}
-    <article data-kitchen-id={data.kitchen_id} data-entry-id={entry.id}>
-      <h1 {...(surface.titleRef ? { 'data-emdash-ref': surface.titleRef } : {})}>{data.title}</h1>
-      {photo?.migrated && photo.key ? (
-        <img src={`/${photo.key}`} alt="" />
-      ) : (
-        <p class="letter-tile" data-letter-tile>{letter}</p>
-      )}
-      <p>{payload.minutes} min · serves {payload.serves} · {payload.meal}</p>
-      {surface.showNotesSection && <section><h2>Notes</h2><p data-notes style="white-space: pre-wrap">{surface.notesText}</p></section>}
-      {surface.showNotesForm && (
-        <form data-notes-editor>
-          <label for="pilot-notes">Notes</label>
-          <textarea id="pilot-notes" name="notes" rows="6">{surface.notesFormValue}</textarea>
-          <button type="submit">Save notes draft</button>
-          <p data-notes-status></p>
-        </form>
-      )}
-      {surface.showNotesForm && (
-        <script define:vars={{ draftEntryId: surface.draftEntryId }}>
-          const form = document.querySelector('[data-notes-editor]');
-          form.addEventListener('submit', (event) => {
-            event.preventDefault();
-            const notes = String(new FormData(form).get('notes') ?? '');
-            const status = form.querySelector('[data-notes-status]');
-            status.textContent = 'Saving draft';
-            fetch('/_emdash/api/content/recipes/' + encodeURIComponent(draftEntryId), {
-              method: 'PUT',
-              credentials: 'same-origin',
-              headers: { 'content-type': 'application/json', 'x-emdash-request': '1' },
-              body: JSON.stringify({ data: { notes } }),
-            }).then((response) => {
-              status.textContent = response.ok ? 'Draft saved' : 'Draft was not saved';
-            }).catch(() => {
-              status.textContent = 'Draft was not saved';
-            });
+    <Fragment set:html={article} />
+    {editing && (
+      <script define:vars={{ draftEntryId }}>
+        const form = document.querySelector('[data-notes-editor]');
+        form.addEventListener('submit', (event) => {
+          event.preventDefault();
+          const notes = String(new FormData(form).get('notes') ?? '');
+          const status = form.querySelector('[data-notes-status]');
+          status.textContent = 'Saving draft';
+          const done = fetch('/_emdash/api/content/recipes/' + encodeURIComponent(draftEntryId), {
+            method: 'PUT',
+            credentials: 'same-origin',
+            headers: { 'content-type': 'application/json', 'x-emdash-request': '1' },
+            body: JSON.stringify({ data: { notes } }),
+          }).then((response) => {
+            const saved = response.ok;
+            status.textContent = saved ? 'Draft saved' : 'Draft was not saved';
+            document.dispatchEvent(new CustomEvent('emdash:save', { detail: { state: saved ? 'saved' : 'error' } }));
+            if (saved) document.dispatchEvent(new CustomEvent('emdash:content-changed', { detail: { collection: 'recipes', id: draftEntryId } }));
+            return saved;
+          }).catch(() => {
+            status.textContent = 'Draft was not saved';
+            document.dispatchEvent(new CustomEvent('emdash:save', { detail: { state: 'error' } }));
+            return false;
           });
-        </script>
-      )}
-      <section>
-        <h2>Ingredients</h2>
-        {(payload.groups ?? []).map((group) => (
-          <div>
-            {group.title && <h3>{group.title}</h3>}
-            <ol>
-              {group.items.map((item) => <li data-ingredient-id={item.id}>{item.text}</li>)}
-            </ol>
-          </div>
-        ))}
-      </section>
-      <section>
-        <h2>Steps</h2>
-        <ol>
-          {(payload.steps ?? []).map((step) => <li>{step.text}</li>)}
-        </ol>
-      </section>
-    </article>
+          document.dispatchEvent(new CustomEvent('emdash:save', { detail: { state: 'saving' } }));
+          document.dispatchEvent(new CustomEvent('emdash:save-pending', { detail: { done } }));
+        });
+      </script>
+    )}
   </body>
 </html>

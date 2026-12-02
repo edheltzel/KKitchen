@@ -28,13 +28,13 @@ npm run build
 
 ## Local recipe pilot
 
-Copy `pilot/.dev.vars.example` to `pilot/.dev.vars` and choose `PILOT_IMPORT_SECRET` before starting the pilot. The editor reads that file only when it starts. If you create or change the file while it is running, stop the pilot and start it again. The file stays on this computer. Signing in does not reveal it.
+Copy `pilot/.dev.vars.example` to `pilot/.dev.vars` and choose `PILOT_IMPORT_SECRET` and `PILOT_EDITOR_SECRET` before starting the pilot. The editor reads that file only when it starts. If you create or change the file while it is running, stop the pilot and start it again. The file stays on this computer. Signing in does not reveal it.
 
 `npm run pilot` then starts a separate editor on 127.0.0.1, port 8788. It has its own database and photo bucket, and it does not read or write the kitchen's recipes, photos, or cooking records. There is no deploy command. Publishing a draft changes only that local copy. Timed publishing is off.
 
-Sign in at the pilot home page with `editor@pilot.test` to edit, or `previewer@pilot.test` to look. The sign-in form accepts both addresses. Only an address in `PILOT_EDITORS` can open the editor, save a draft, or publish. A previewer is sent to a look-only page and cannot open setup. Signing in, including as an editor, does not allow a photo to be replaced. Only the local importer can do that.
+Sign in at the pilot home page with `editor@pilot.test` and the editor key to edit, or with `previewer@pilot.test` to look. The address alone does not open the editor. The key is the private `PILOT_EDITOR_SECRET`, not the sign-in secret in the pilot config. A previewer is sent to a look-only page, and that sign-in drops an earlier editor session. Signing in, including as an editor, does not allow a photo to be replaced. Only the local importer can do that. A photo address still requires a sign-in and is not cached for sharing.
 
-On a recipe page, edit mode marks the title. Notes stay plain text, including blank lines, and are saved from the notes form. A viewer does not see that form, or a notes section when the notes are empty.
+On a recipe page, edit mode marks the title with the editor's own annotation, including whether a draft is waiting. Notes stay plain text, including a blank first line, and are saved from the notes form. That save tells the existing toolbar, so Publish waits for it. A viewer does not see that form, or a notes section when the notes are empty.
 
 The seed is the schema only. To load the bundled recipes into an empty editor, sign in as the editor, then open `/_emdash/api/setup/dev-bypass?content=0` in that same browser. That starts the local editor session. A previewer address cannot start it. It is not a kitchen sign-in. Copy the `pilot-identity` and session cookies, and run `node pilot/import/run-local.mjs` with `PILOT_COOKIE` and the same `PILOT_IMPORT_SECRET` while the pilot is still running. The runner accepts only a loopback address and does not follow a redirect. A second run skips recipes that are already imported and does not replace a draft. A pilot started before timed publishing was turned off should be deleted and started again. That discards its local drafts, revisions, and copied photos. It does not touch the kitchen.
 
