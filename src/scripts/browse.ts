@@ -18,12 +18,13 @@ import {
 } from './browse-state';
 import { pageSession, phoneStorage } from './phone-storage';
 import { localCopy } from './import-local';
-import { mountRatings } from './ratings-ui';
-
-// The first time a signed-in phone still holds its own ratings or week, offer to copy them into the shared store.
-if (localCopy(phoneStorage()) && !sessionStorage.getItem('kk:import-declined')) location.assign('/import/');
+import { mountRatings, signedInPerson } from './ratings-ui';
 import { mountUndoSlot } from './undo-mount';
 import { mountPlanSheet } from "./plan-ui";
+
+if (signedInPerson() && localCopy(phoneStorage()) && !pageSession().getItem('kk:import-declined')) {
+  location.assign('/import/');
+}
 
 const $ = <T extends HTMLElement>(selector: string): T => document.querySelector<T>(selector)!;
 

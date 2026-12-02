@@ -10,6 +10,12 @@ import type { UndoOffer, createUndoSlot } from './undo-slot';
 
 const $ = <T extends HTMLElement>(selector: string): T => document.querySelector<T>(selector)!;
 
+/** Prerendered pages use this cookie to choose the ratings store; the server authorizes shared requests. */
+export function signedInPerson(): Person | null {
+  const value = /(?:^|;\s*)kk-person=([^;]*)/.exec(document.cookie)?.[1];
+  return PEOPLE.find((person) => person === value) ?? null;
+}
+
 /** `cards` are the elements with a data-id that hold a RatingBlock; clicks are handled once, on `root`. */
 export function mountRatings({
   root,
@@ -34,16 +40,9 @@ export function mountRatings({
     lines: PEOPLE.map((person) => ({ person, el: el.querySelector<HTMLElement>(`[data-person="${person}"]`)! })),
   }));
 
-  // Ratings live in a local stand-in store (this phone's localStorage). The future shared store plugs in
-  // behind the same RatingsStore shape. Blocked storage reads as empty and refuses saves, which shows as
-  // "Ratings unavailable" rather than silently losing a tap.
   const storage = phoneStorage();
-  // A prerendered page cannot know who is signed in, so the page asks. The picker remains when nobody is.
-  const who = document.cookie.match(/(?:^|; )kk-person=([^;]+)/);
-  const signedIn = who ? decodeURIComponent(who[1]) : null;
-  const identity = signedIn === 'ed' || signedIn === 'kristina'
-    ? { get: () => signedIn, set: () => {} }
-    : createIdentity(storage);
+  const signedIn = signedInPerson();
+  const identity = signedIn ? { get: () => signedIn, set: () => {} } : createIdentity(storage);
   const sharedStore = {
     async load() {
       const response = await fetch('/api/ratings');
