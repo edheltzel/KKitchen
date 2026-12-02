@@ -58,7 +58,9 @@ export const checkRecipe = (input: RecipeInput): ExampleRecipe => {
   if (!ID.test(input.id)) throw new RecipeRejected('A recipe needs an id of lowercase letters, numbers and dashes.');
   if (!input.name.trim()) throw new RecipeRejected('A recipe needs a name.');
   if (!MEALS.includes(input.meal)) throw new RecipeRejected('A recipe needs a meal: breakfast, lunch, dinner or snack.');
+  if (!Number.isFinite(input.minutes) || input.minutes < 0) throw new RecipeRejected('Total minutes must be zero or more.');
   const previous = input.previous;
+  const prep = Math.min(previous?.prep ?? 0, input.minutes);
   const { groups, steps } = input.previous ? input : newStructure(input.ingredients, input.method);
   const ingredients = groups.flatMap((group) => group.items.map((item) => item.text));
   if (ingredients.length === 0) throw new RecipeRejected('A recipe needs at least one ingredient.');
@@ -70,8 +72,8 @@ export const checkRecipe = (input: RecipeInput): ExampleRecipe => {
     minutes: input.minutes,
     meal: input.meal as ExampleRecipe['meal'],
     ingredients,
-    prep: previous?.prep ?? 0,
-    cook: input.minutes,
+    prep,
+    cook: input.minutes - prep,
     serves: previous?.serves ?? 0,
     groups,
     steps,
@@ -118,13 +120,18 @@ const seed = async (): Promise<ExampleRecipe[]> => {
   return [...(await recipesFromFiles())];
 };
 
-export const listRecipeCatalog = async (bucket: RecipeBucket) => {
+export const listRecipeCatalog = async (bucket: RecipeBucket, { skipUnreadable = false } = {}) => {
   const catalog = new Map((await seed()).map((recipe) => [recipe.id, { recipe, saved: false }]));
   for (const key of await recipeKeys(bucket)) {
     const file = await bucket.get(key);
-    if (file) {
-      const recipe = recipeFromFile(await file.text());
+    if (!file) continue;
+    const text = await file.text();
+    try {
+      const recipe = recipeFromFile(text);
       catalog.set(recipe.id, { recipe, saved: true });
+    } catch (error) {
+      if (!skipUnreadable) throw error;
+      console.warn('Ignoring unreadable saved recipe:', key);
     }
   }
   return [...catalog.values()];

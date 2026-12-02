@@ -253,31 +253,40 @@ const ingredient = '3 tablespoons apple cider vinegar';
 const step = 'Whisk the milk, apple cider vinegar, salt and pepper in a large bowl.';
 const original = realNotes.find((recipe) => recipe.id === id);
 
-// Previously saved links must show the edited recipe without a rebuild.
-test('a saved edit replaces the bundled recipe at its existing links', async () => {
+async function withKitchen(run) {
   const server = kitchenWorker(built);
   try {
     await server.listen();
-    const { DB } = await server.getWorker().getEnv();
+    const { DB, RECIPES } = await server.getWorker().getEnv();
     await DB.prepare('CREATE TABLE recipes (id TEXT PRIMARY KEY, name TEXT, created_at TEXT)').run();
     const html = async (path) => {
       const response = await server.fetch(path);
       assert.equal(response.status, 200, path);
       return response.text();
     };
-    const bookmark = `/recipe/${id}/`;
-    assert.match(await html(bookmark), /<h1[^>]*>Fried Chicken<\/h1>/);
-
     const save = async (values) => {
       const response = await server.fetch('/api/recipes', {
         method: 'POST',
-        headers: { 'content-type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams(values).toString(),
+        body: new URLSearchParams(values),
         redirect: 'manual',
       });
       assert.equal(response.status, 303, await response.text());
       return response.headers.get('location');
     };
+    await run({ server, html, save, RECIPES });
+  } catch (error) {
+    server.debug();
+    throw error;
+  } finally {
+    await server.close();
+  }
+}
+
+// Previously saved links must show the edited recipe without a rebuild.
+test('a saved edit replaces the bundled recipe at its existing links', () =>
+  withKitchen(async ({ server, html, save }) => {
+    const bookmark = `/recipe/${id}/`;
+    assert.match(await html(bookmark), /<h1[^>]*>Fried Chicken<\/h1>/);
     const savedLink = await save({
       id, name: revisedTitle, meal: original.meal, minutes: original.minutes,
       ingredients: original.groups.flatMap(({ items }) => items.map(({ text }) => text.replace('3 tablespoons white vinegar', ingredient))).join('\n'),
@@ -322,15 +331,38 @@ test('a saved edit replaces the bundled recipe at its existing links', async () 
     });
     assert.match(await html('/'), /href="\/recipe\/saved\/new\/"[^>]*>New England Clam Chowder<\/a>/);
     assert.match(await html('/recipe/saved/new/'), /<h1[^>]*>New England Clam Chowder<\/h1>/);
+    assert.match(await html('/recipe/edit/new/'), /href="\/recipe\/saved\/new\/"[^>]*>New England Clam Chowder<\/a>/);
     assert.match(await html('/cook/new/'), /href="\/recipe\/saved\/new\/"/);
     assert.match(await html('/recipe/slow-cooker-roast/'), /<h1[^>]*>Slow Cooker Roast<\/h1>/);
     for (const route of ['recipe', 'cook']) {
       assert.equal((await server.fetch(`/${route}/not-a-recipe/`)).status, 404);
     }
-  } catch (error) {
-    server.debug();
-    throw error;
-  } finally {
-    await server.close();
-  }
-});
+  }));
+
+// The live-links review found that a form's total minutes were being written as cook minutes.
+test('editing a recipe keeps its Browse total consistent with its prep and cook times', () =>
+  withKitchen(async ({ html, save }) => {
+    const chicken = {
+      id, name: revisedTitle, meal: original.meal, minutes: original.minutes,
+      ingredients: original.groups.flatMap(({ items }) => items.map(({ text }) => text)).join('\n'),
+      method: original.steps.map(({ text }) => text).join('\n'),
+    };
+    for (const [total, cook] of [[60, 45], [55, 40]]) {
+      await save({ ...chicken, minutes: total });
+      const browse = await html('/');
+      const card = browse.match(/<article[^>]*data-id="fried-chicken"[\s\S]*?<\/article>/)?.[0];
+      assert.match(card, new RegExp(`data-minutes="${total}"`));
+      assert.match(await html(`/recipe/${id}/`), new RegExp(`Prep 15 min · Cook ${cook} min`));
+    }
+  }));
+
+// The live-links review found that one truncated saved file hid even unrelated recipes.
+test('a truncated saved file leaves Browse and the other live recipe links readable', () =>
+  withKitchen(async ({ html, RECIPES }) => {
+    const brownies = readFileSync(new URL('../src/content/recipes/high-protein-brownies.md', import.meta.url), 'utf8');
+    await RECIPES.put('high-protein-brownies.md', brownies.split('\n---\n')[0]);
+    assert.match(await html('/'), /href="\/recipe\/fried-chicken\/"[^>]*>Fried Chicken<\/a>/);
+    assert.match(await html('/recipe/fried-chicken/'), /<h1[^>]*>Fried Chicken<\/h1>/);
+    assert.match(await html('/cook/fried-chicken/'), /aria-label="Progress through Fried Chicken"/);
+    assert.match(await html('/recipe/high-protein-brownies/'), /<h1[^>]*>High Protein Brownies<\/h1>/);
+  }));

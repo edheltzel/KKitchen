@@ -11,7 +11,7 @@ export const liveRecipeHeaders = {
 
 export const recipeCatalogFor = async (bucket: RecipeBucket | undefined) => {
   if (isFixture || !bucket) return exampleRecipes.map((recipe) => ({ recipe, saved: false }));
-  return (await listRecipeCatalog(bucket)).filter(({ recipe }) => recipe.approved === true);
+  return (await listRecipeCatalog(bucket, { skipUnreadable: true })).filter(({ recipe }) => recipe.approved === true);
 };
 
 export const recipesFor = async (bucket: RecipeBucket | undefined) =>
