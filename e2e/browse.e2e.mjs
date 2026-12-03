@@ -2,6 +2,7 @@
 // Run: npm run e2e, or npm test && node e2e/browse.e2e.mjs   (not part of `npm test`: it needs Chrome and starts a local server)
 // Env: CHROME=/path/to/chrome   PORT=4399   (server binds 127.0.0.1 only and is stopped on exit)
 import { startHarness, PHONE_HEIGHT } from './harness.mjs';
+import { hasRatingChoices, ratingButtonsFit, readRatingGroups } from './rating-buttons.mjs';
 
 const h = await startHarness();
 const { send, ev, waitFor, goto, check, text, visible, click, sleep } = h;
@@ -244,12 +245,12 @@ try {
 
   await click('[data-me="ed"]');
   await click(rb('example-3', 'loved'));
-  check('rating row fits at 390px: no sideways scroll, 44px buttons, text not clipped', await ev(`(() => {
-    const bs = [...document.querySelectorAll('.kk-rate-btn')];
-    const ok = bs.every((b) => { const r = b.getBoundingClientRect(); return r.height >= 43.5 && r.width >= 43.5 && b.scrollWidth <= b.clientWidth; });
-    const lines = [...document.querySelectorAll('.kk-rate-status p')].every((p) => p.scrollWidth <= p.clientWidth + 1);
-    return bs.length === 12 && ok && lines && document.documentElement.scrollWidth <= innerWidth;
-  })()`));
+  const cardRatings = await readRatingGroups(ev, '#recipe-grid > article');
+  const ratingTextFits = await ev(`document.documentElement.scrollWidth <= innerWidth &&
+    [...document.querySelectorAll('#recipe-grid .kk-rate-status p')].every((p) => p.scrollWidth <= p.clientWidth + 1)`);
+  check('all six cards show three 44px rating choices at 390px without clipping or sideways scroll',
+    cardRatings.length === 6 && cardRatings.every((buttons) => hasRatingChoices(buttons) && ratingButtonsFit(buttons)) && ratingTextFits,
+    JSON.stringify(cardRatings.find((buttons) => !hasRatingChoices(buttons) || !ratingButtonsFit(buttons)) ?? { cards: cardRatings.length, ratingTextFits }));
   check('picker chips are >= 44px', await ev("[...document.querySelectorAll('[data-me]')].every((b) => { const r = b.getBoundingClientRect(); return r.height >= 43.5 && r.width >= 43.5; })"));
 
   // filter: example-1 is a Family favorite, example-3 Ed loved, example-4 Kristina loved
