@@ -241,6 +241,81 @@ test('a queued newer notes save still records the earlier success', async () => 
   assert.equal(firstReleased, false);
 });
 
+const bindForm = (field, status, fetchImpl) => {
+  const holds = [];
+  const form = {
+    dataset: { entryId: 'entry-1' },
+    querySelector(sel) {
+      if (sel === 'textarea') return field;
+      if (sel === '[data-notes-status]') return status;
+      return null;
+    },
+    addEventListener(type, fn) { this.listeners[type] = fn; },
+    listeners: {},
+  };
+  const previous = { document: globalThis.document, fetch: globalThis.fetch, FormData: globalThis.FormData };
+  globalThis.document = { dispatchEvent(event) { if (event.type === 'emdash:save-pending') holds.push(event.detail.done); } };
+  globalThis.fetch = fetchImpl;
+  globalThis.FormData = class { get() { return field.value; } };
+  bindNotesForm(form);
+  return {
+    holds,
+    submit() { form.listeners.submit({ preventDefault() {} }); },
+    restore() {
+      globalThis.document = previous.document;
+      globalThis.fetch = previous.fetch;
+      globalThis.FormData = previous.FormData;
+    },
+  };
+};
+
+test('a failed notes save keeps its retry message after the notes are restored', async () => {
+  const field = { value: 'saved notes', listeners: {}, addEventListener(type, fn) { this.listeners[type] = fn; } };
+  const status = { textContent: '' };
+  let resolveSave;
+  const bound = bindForm(field, status, () => new Promise((resolve) => { resolveSave = resolve; }));
+  try {
+    field.value = 'attempt that fails';
+    bound.submit();
+    resolveSave({ ok: false });
+    await flush();
+    field.value = 'saved notes';
+    field.listeners.input();
+    assert.equal(status.textContent, 'Draft was not saved');
+  } finally {
+    bound.restore();
+  }
+});
+
+test('the notes form remembers an earlier success when a later save fails', async () => {
+  const field = { value: '', listeners: {}, addEventListener(type, fn) { this.listeners[type] = fn; } };
+  const status = { textContent: '' };
+  const waiting = [];
+  const bound = bindForm(field, status, () => new Promise((resolve) => waiting.push(resolve)));
+  try {
+    field.value = 'older success';
+    bound.submit();
+    await flush();
+    field.value = 'newer failed';
+    bound.submit();
+    await flush();
+    waiting[0]({ ok: true });
+    await flush();
+    waiting[1]({ ok: false });
+    await flush();
+    const failedHold = bound.holds.at(-1);
+    let released = false;
+    failedHold.then(() => { released = true; });
+    field.value = 'older success';
+    field.listeners.input();
+    await flush();
+    assert.equal(released, true);
+    assert.equal(status.textContent, 'Draft was not saved');
+  } finally {
+    bound.restore();
+  }
+});
+
 test('the announced notes hold stays open until the current text is saved', async () => {
   const holds = [];
   const field = { value: 'saved notes', listeners: {}, addEventListener(type, fn) { this.listeners[type] = fn; } };

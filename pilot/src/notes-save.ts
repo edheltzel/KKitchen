@@ -109,9 +109,10 @@ export const bindNotesForm = (form: HTMLFormElement): void => {
       if (announced === next.hold) announced = null;
     });
   };
+  let retrying = false;
   field?.addEventListener('input', () => {
     const next = guard.edit(field.value);
-    if (status) status.textContent = next ? 'Notes are not saved' : '';
+    if (status && !retrying) status.textContent = next ? 'Notes are not saved' : '';
     announce(next);
   });
   const flight = createNotesFlight(async (notes) => {
@@ -126,6 +127,7 @@ export const bindNotesForm = (form: HTMLFormElement): void => {
     if (saved) guard.wrote(notes);
     if (!latest) return;
     const result = guard.finish(saved, notes, field?.value ?? '');
+    retrying = result.status === 'failed';
     if (status) status.textContent = result.status === 'saved' ? 'Draft saved' : result.status === 'failed' ? 'Draft was not saved' : 'Notes are not saved';
     announce(result.hold);
     document.dispatchEvent(new CustomEvent('emdash:save', { detail: { state: saved ? 'saved' : 'error' } }));
@@ -134,6 +136,7 @@ export const bindNotesForm = (form: HTMLFormElement): void => {
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     const notes = String(new FormData(form).get('notes') ?? '');
+    retrying = false;
     if (status) status.textContent = 'Saving draft';
     document.dispatchEvent(new CustomEvent('emdash:save-pending', { detail: { done: flight.hold() } }));
     document.dispatchEvent(new CustomEvent('emdash:save', { detail: { state: 'saving' } }));
