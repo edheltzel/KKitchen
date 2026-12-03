@@ -273,7 +273,18 @@ async function withKitchen(run) {
       assert.equal(response.status, 303, await response.text());
       return response.headers.get('location');
     };
-    await run({ server, html, save, RECIPES });
+    const editChicken = async ({ name, minutes, vinegar, firstStep }) => {
+      const editor = await html(`/recipe/edit/${id}/`);
+      const version = editor.match(/name="version" value="([^"]+)"/)?.[1];
+      assert.ok(version, 'the live editor supplies a version for the save');
+      const fields = { id, name, minutes, meal: original.meal, version };
+      original.groups.forEach(({ items }, group) => {
+        for (const item of items) fields[`ingredient-${group}:${item.id}`] = vinegar && item.id === 'white-vinegar' ? vinegar : item.text;
+      });
+      original.steps.forEach(({ text }, index) => { fields[`step:${index}`] = index === 0 && firstStep ? firstStep : text; });
+      return save(fields);
+    };
+    await run({ server, html, save, editChicken, RECIPES });
   } catch (error) {
     server.debug();
     throw error;
@@ -284,14 +295,10 @@ async function withKitchen(run) {
 
 // Previously saved links must show the edited recipe without a rebuild.
 test('a saved edit replaces the bundled recipe at its existing links', () =>
-  withKitchen(async ({ server, html, save }) => {
+  withKitchen(async ({ server, html, save, editChicken }) => {
     const bookmark = `/recipe/${id}/`;
     assert.match(await html(bookmark), /<h1[^>]*>Fried Chicken<\/h1>/);
-    const savedLink = await save({
-      id, name: revisedTitle, meal: original.meal, minutes: original.minutes,
-      ingredients: original.groups.flatMap(({ items }) => items.map(({ text }) => text.replace('3 tablespoons white vinegar', ingredient))).join('\n'),
-      method: [step, ...original.steps.slice(1).map(({ text }) => text)].join('\n'),
-    });
+    const savedLink = await editChicken({ name: revisedTitle, minutes: original.minutes, vinegar: ingredient, firstStep: step });
     const home = await html('/');
     const detail = await html(bookmark);
     const cook = await html(`/cook/${id}/`);
@@ -341,14 +348,9 @@ test('a saved edit replaces the bundled recipe at its existing links', () =>
 
 // The live-links review found that a form's total minutes were being written as cook minutes.
 test('editing a recipe keeps its Browse total consistent with its prep and cook times', () =>
-  withKitchen(async ({ html, save }) => {
-    const chicken = {
-      id, name: revisedTitle, meal: original.meal, minutes: original.minutes,
-      ingredients: original.groups.flatMap(({ items }) => items.map(({ text }) => text)).join('\n'),
-      method: original.steps.map(({ text }) => text).join('\n'),
-    };
+  withKitchen(async ({ html, editChicken }) => {
     for (const [total, cook] of [[60, 45], [55, 40]]) {
-      await save({ ...chicken, minutes: total });
+      await editChicken({ name: revisedTitle, minutes: total });
       const browse = await html('/');
       const card = browse.match(/<article[^>]*data-id="fried-chicken"[\s\S]*?<\/article>/)?.[0];
       assert.match(card, new RegExp(`data-minutes="${total}"`));
