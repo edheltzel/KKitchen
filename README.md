@@ -11,9 +11,9 @@ npm run build
 
 ## Recipe data
 
-- `src/data/recipes.ts` holds the real recipes (three so far), written by hand from the captain's notes. `npm run build` ships only these.
-- `src/data/examples.ts` holds the old example recipes as a **test fixture**. Only a build or test run with `KK_DATA=fixture` uses them, and `npm test` sets that for you. Run `node --test` on its own and you must set `KK_DATA=fixture` yourself. `npm run e2e` builds the fixture into `dist` itself, then runs every e2e script. To run one e2e file on its own, run `npm test` first (it leaves the same fixture build in `dist`). Like `npm test`, `npm run e2e` leaves the fixture in `dist`.
-- `tests/17-real-build.test.mjs` builds the site with no `KK_DATA` into a temp folder and scans it: no example recipe, no vault path, no Example badge.
+- `src/content/recipes/` holds the three bundled recipes. Browse and the recipe and cook pages read the recipes at request time. A saved Markdown copy in R2 replaces the bundled copy with the same ID. Saved-only recipes appear in Browse, and both the regular links and older `/saved/` links still open them.
+- `src/data/examples.ts` holds the old example recipes as a **test fixture**. `KK_DATA=fixture` selects them. `npm test` and `npm run e2e` set it and render fixture pages into `dist` for offline checks. Run `npm run build:fixture` before running an individual offline browser test.
+- `tests/17-real-build.test.mjs` renders and scans a plain Worker build. It also saves and reads recipes through that Worker with disposable R2 and D1 storage.
 - These three notes had no `approved: true` marker. The captain asked for them by name, so they are treated as approved.
 - The gluten-free tag is held until the captain confirms it (the fried chicken is still open). No recipe has any tag, so there is no badge and no diet filter value.
   The titles drop the gluten-free wording until Ed or Kristina confirm each recipe (Fried Chicken, High Protein Brownies), and sources and ingredient lines stay as written.
@@ -46,5 +46,5 @@ The seed is the schema only. To load the bundled recipes into an empty editor, s
 ## Publishing
 
 - `npm test` leaves the example fixture in `dist`, so a deploy must never go straight after it. Run `npm test && rm -rf dist && npm run build`, then deploy.
-- Check with `ls dist/recipe`: only the three real folders (`fried-chicken`, `high-protein-brownies`, `slow-cooker-roast`).
+- In the plain build, the Worker renders recipe and cook links; `dist` does not contain a static `recipe/` or `cook/` directory. Verify the bundled links through a local Worker before publishing.
 - A rollback does the same in its temp folder: `npm ci && npm test && rm -rf dist && npm run build`, then deploy.

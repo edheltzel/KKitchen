@@ -3,6 +3,7 @@ import { env } from 'cloudflare:workers';
 import Base from '../../../layouts/Base.astro';
 import RecipeEditRows from '../../../components/RecipeEditRows.astro';
 import { recipeEditVersion } from '../../../lib/recipe-edit';
+import { recipeHref } from '../../../lib/recipe-links';
 import { createRecipeStore } from '../../../lib/recipe-store';
 
 export const prerender = false;
@@ -15,7 +16,7 @@ const version = await recipeEditVersion(recipe);
 ---
 
 <Base title={`Edit ${recipe.name} · Kris's Kitchen`} active="recipes">
-  <a href={`/recipe/${recipe.id}/`} class="kk-back">{recipe.name}</a>
+  <a href={recipeHref(recipe.id)} class="kk-back">{recipe.name}</a>
   <h1 class="mt-1 text-3xl font-extrabold tracking-tight">Edit recipe</h1>
   <form method="post" action="/api/recipes" enctype="multipart/form-data" class="kk-form mt-4 grid gap-4">
     <input type="hidden" name="id" value={recipe.id} />

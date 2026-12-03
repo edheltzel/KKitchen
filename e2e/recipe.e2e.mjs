@@ -76,7 +76,7 @@ try {
   check('the ratings and Plan come after the title block and before the ingredients', ratingTop > lay.titleBottom && lay.plan.top + lay.plan.height <= lay.firstTop);
   check('at 390x844 the first ingredient row is fully visible above the tab bar', lay.firstTop >= 0 && lay.firstBottom <= lay.stackTop, JSON.stringify([lay.firstTop, lay.firstBottom, lay.stackTop]));
   const below = await ev(`(() => { const y = (s) => document.querySelector(s).getBoundingClientRect().top; const lastStep = [...document.querySelectorAll('#steps li')].pop().getBoundingClientRect().bottom;
-    return { lastStep, status: y('[data-person="ed"]'), picker: y('#me-picker'), source: y('.kk-source') }; })()`);
+    return { lastStep, status: y('p[data-person="ed"]'), picker: y('#me-picker'), source: y('.kk-source') }; })()`);
   check('the Ed / Kristina switch, the two status lines and the original-recipe link come after the steps', below.status > below.lastStep && below.picker > below.lastStep && below.source > below.lastStep, JSON.stringify(below));
 
   // --- ticks: tick, reload, still ticked --------------------------------------------------------------------------
@@ -142,12 +142,12 @@ try {
   await click('#me-inline [data-me="ed"]');
   check('picking Ed closes the in-place row and saves nothing yet (tap the rating again)', !(await visible('#me-inline')) && (await ev("localStorage.getItem('kk:ratings')")) === null && (await ev('scrollY')) <= 40);
   await click('.kk-rate-btn[data-rating="loved"]');
-  check('the second tap rates as Ed', (await text('[data-person="ed"]')) === 'Ed: Loved it');
+  check('the second tap rates as Ed', (await text('p[data-person="ed"]')) === 'Ed: Loved it');
   await ev("localStorage.clear()");
   await reload();
   await click('[data-me="ed"]');
   await click('.kk-rate-btn[data-rating="loved"]');
-  check('Ed rates Loved it: status line and pressed button', (await text('[data-person="ed"]')) === 'Ed: Loved it' && (await ev("document.querySelector('.kk-rate-btn[data-rating=\"loved\"]').getAttribute('aria-pressed')")) === 'true');
+  check('Ed rates Loved it: status line and pressed button', (await text('p[data-person="ed"]')) === 'Ed: Loved it' && (await ev("document.querySelector('.kk-rate-btn[data-rating=\"loved\"]').getAttribute('aria-pressed')")) === 'true');
   check('no Family favorite with one person', !(await visible('[data-role="family-badge"]')));
   await click('[data-me="kristina"]');
   await click('.kk-rate-btn[data-rating="loved"]');

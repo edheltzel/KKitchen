@@ -6,6 +6,7 @@ import MePicker from './MePicker.astro';
 import RatingBlock from './RatingBlock.astro';
 import UndoBar from './UndoBar.astro';
 import { jsonForScript } from '../scripts/json-script';
+import { recipeHref } from '../lib/recipe-links';
 import { exampleTitle, flatItems, type ExampleRecipe } from '../data/examples';
 
 interface Props { recipe: ExampleRecipe }
@@ -23,7 +24,7 @@ const cookData = {
 <Base title={`Cooking ${title} · Kris's Kitchen`} bare>
   <article id="cook" data-id={recipe.id} data-name={recipe.name} data-total={total} class="kk-cook-wrap">
     <header class="kk-cook-top">
-      <a id="exit" href={Astro.url.pathname.includes('/saved/') ? `/recipe/saved/${recipe.id}/` : `/recipe/${recipe.id}/`} class="kk-exit">
+      <a id="exit" href={recipeHref(recipe.id, Astro.url.pathname.includes('/saved/'))} class="kk-exit">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" /></svg>
         Exit<span class="sr-only"> cooking mode</span>
       </a>

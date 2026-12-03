@@ -6,8 +6,9 @@ import { createServer } from 'node:http';
 import { readFileSync, existsSync, statSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, extname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const defaultDist = resolve(new URL('../dist', import.meta.url).pathname);
+const defaultDist = fileURLToPath(new URL('../dist', import.meta.url));
 /** The `/*` block of dist/_headers (what Cloudflare would add to every response), so the e2e runs under the live headers. */
 function headerRules(dist) {
   const file = join(dist, '_headers');
