@@ -197,7 +197,7 @@ test('edit mode keeps the native title mark and a notes field', async () => {
   assert.equal(entryRef.status, 'published');
   assert.equal(entryRef.hasDraft, true);
   assert.equal(html.includes('data-notes-editor'), true);
-  assert.match(html, /<textarea\b[^>]*id="pilot-notes"[^>]*>\s*\n\nBoil the water\.\nSalt it\.<\/textarea>/);
+  assert.match(html, /<textarea\b(?=[^>]*\bid="pilot-notes")(?=[^>]*\bname="notes")[^>]*>\s*\n\nBoil the water\.\nSalt it\.<\/textarea>/);
   assert.equal(html.includes('data-ingredient-id="spaghetti"'), true);
   assert.equal(html.includes('data-ingredient-id="spaghetti" data-emdash-ref'), false);
   assert.equal(html.includes('<img src="/photos/fried-chicken.jpg"'), true);
@@ -213,5 +213,5 @@ test('a viewer does not see edit marks or an empty notes section', async () => {
   const notes = await rendered(entry(false, '\nBoil the water.\nSalt it.'));
   assert.equal(notes.includes('data-emdash-ref'), false);
   assert.equal(notes.includes('data-notes-editor'), false);
-  assert.match(notes, /<p\b[^>]*data-notes[^>]*>\s*\nBoil the water\.\nSalt it\.<\/p>/);
+  assert.match(notes, /<p\b(?=[^>]*\bdata-notes\b)(?=[^>]*white-space:\s*pre-wrap)[^>]*>\s*\nBoil the water\.\nSalt it\.<\/p>/);
 });
