@@ -1,0 +1,57 @@
+---
+const { entry } = Astro.props;
+const data = entry.data;
+const payload = data.payload ?? {};
+const groups = (payload.groups ?? []) as { title?: string; items: { id: string; text: string }[] }[];
+const steps = (payload.steps ?? []) as { text: string }[];
+const photo = data.photo_inventory;
+const notes = data.notes ?? '';
+const title = data.title ?? '';
+const titleRef = entry.edit.title?.['data-emdash-ref'];
+const editing = typeof titleRef === 'string';
+const draftEntryId = editing ? (JSON.parse(titleRef) as { id: string }).id : '';
+// A textarea drops one leading line feed. The extra feed is only in the field source.
+const notesField = notes.startsWith('\n') ? `\n${notes}` : notes;
+---
+<style>
+  form[data-notes-editor] { display: grid; gap: 0.5rem; max-width: 36rem; margin: 1rem 0; }
+  form[data-notes-editor] textarea { width: 100%; box-sizing: border-box; }
+</style>
+<article {...(editing ? entry.edit : {})} data-kitchen-id={data.kitchen_id} data-entry-id={entry.id}>
+  <h1 {...(editing ? entry.edit.title ?? {} : {})}>{title}</h1>
+  {photo?.migrated && photo.key ? <img src={`/${photo.key}`} alt="" /> : <p class="letter-tile" data-letter-tile>{title.charAt(0) || '?'}</p>}
+  <p>{payload.minutes} min · serves {payload.serves} · {payload.meal}</p>
+  {!editing && notes.trim().length > 0 && <section><h2>Notes</h2><p data-notes style="white-space: pre-wrap">{notes}</p></section>}
+  {editing && (
+    <form data-notes-editor data-entry-id={draftEntryId}>
+      <label for="pilot-notes">Notes</label>
+      <textarea id="pilot-notes" name="notes" rows="6">{notesField}</textarea>
+      <button type="submit">Save notes draft</button>
+      <p data-notes-status></p>
+    </form>
+  )}
+  <section>
+    <h2>Ingredients</h2>
+    {groups.map((group) => (
+      <div>
+        {group.title && <h3>{group.title}</h3>}
+        <ol>
+          {group.items.map((item) => <li data-ingredient-id={item.id}>{item.text}</li>)}
+        </ol>
+      </div>
+    ))}
+  </section>
+  <section>
+    <h2>Steps</h2>
+    <ol>
+      {steps.map((step) => <li>{step.text}</li>)}
+    </ol>
+  </section>
+</article>
+{editing && (
+  <script>
+    import { bindNotesForm } from '../notes-save.ts';
+    const form = document.querySelector('[data-notes-editor]');
+    if (form instanceof HTMLFormElement) bindNotesForm(form);
+  </script>
+)}

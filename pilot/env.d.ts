@@ -11,11 +11,15 @@ declare module 'cloudflare:workers' {
     MEDIA: PilotR2Bucket;
     PILOT_SECRET?: string;
     PILOT_IDENTITIES?: string;
+    PILOT_EDITORS?: string;
+    PILOT_EDITOR_SECRET?: string;
     PILOT_IMPORT_SECRET?: string;
   };
   export abstract class WorkerEntrypoint<Env = {
     PILOT_SECRET?: string;
     PILOT_IDENTITIES?: string;
+    PILOT_EDITORS?: string;
+    PILOT_EDITOR_SECRET?: string;
     PILOT_IMPORT_SECRET?: string;
   }> {
     env: Env;

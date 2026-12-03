@@ -25,9 +25,10 @@
   ],
   "vars": {
     "PILOT_SECRET": "local-pilot",
-    "PILOT_IDENTITIES": "editor@pilot.test,previewer@pilot.test"
+    "PILOT_IDENTITIES": "editor@pilot.test,previewer@pilot.test",
+    "PILOT_EDITORS": "editor@pilot.test"
   },
   "secrets": {
-    "required": ["PILOT_IMPORT_SECRET"]
+    "required": ["PILOT_IMPORT_SECRET", "PILOT_EDITOR_SECRET"]
   }
 }

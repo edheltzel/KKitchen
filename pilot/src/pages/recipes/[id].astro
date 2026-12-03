@@ -1,63 +1,22 @@
 ---
 export const prerender = false;
 import { getEmDashEntry } from 'emdash';
+import RecipeArticle from '../../components/RecipeArticle.astro';
 
 const id = Astro.params.id ?? '';
 const { entry, isPreview, error } = await getEmDashEntry('recipes', id);
 if (error) throw error;
 if (!entry) return new Response('No recipe.', { status: 404, headers: { 'cache-control': 'private, no-store' } });
-const data = entry.data as {
-  title?: string;
-  notes?: string;
-  kitchen_id?: string;
-  payload?: {
-    groups?: { title?: string; items: { id: string; text: string }[] }[];
-    steps?: { text: string }[];
-    meal?: string;
-    serves?: number;
-    minutes?: number;
-  };
-  photo_inventory?: { key?: string | null; migrated?: boolean };
-};
-const payload = data.payload ?? {};
-const photo = data.photo_inventory;
-const letter = (data.title ?? '?').charAt(0);
 Astro.response.headers.set('cache-control', 'private, no-store');
 Astro.response.headers.set('cdn-cache-control', 'no-store');
 ---
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>{data.title}</title>
+    <title>{entry.data.title}</title>
   </head>
   <body>
     {isPreview && <p data-preview="draft">Draft preview</p>}
-    <article data-kitchen-id={data.kitchen_id} data-entry-id={entry.id}>
-      <h1>{data.title}</h1>
-      {photo?.migrated && photo.key ? (
-        <img src={`/${photo.key}`} alt="" />
-      ) : (
-        <p class="letter-tile" data-letter-tile>{letter}</p>
-      )}
-      <p>{payload.minutes} min · serves {payload.serves} · {payload.meal}</p>
-      {data.notes && <section><h2>Notes</h2><p data-notes>{data.notes}</p></section>}
-      <section>
-        <h2>Ingredients</h2>
-        {(payload.groups ?? []).map((group) => (
-          <div>
-            {group.title && <h3>{group.title}</h3>}
-            <ol>
-              {group.items.map((item) => <li data-ingredient-id={item.id}>{item.text}</li>)}
-            </ol>
-          </div>
-        ))}
-      </section>
-      <section>
-        <h2>Steps</h2>
-        <ol>
-          {(payload.steps ?? []).map((step) => <li>{step.text}</li>)}
-        </ol>
-      </section>
-    </article>
+    <RecipeArticle entry={entry} />
   </body>
 </html>
