@@ -24,7 +24,8 @@ npm run build
   It is checked in `e2e/gf-filter.e2e.mjs` (fixture build, where Overnight Oats and Lemon Rice Bowl carry the flag as example data only) and `e2e/gf-filter-real.e2e.mjs` (builds the real recipes into a temp folder).
 - `source` shows as the "Original recipe" link. `author` is stored only: no page shows credit yet.
 - Time: the card and the meta line show prep + cook. A wait (the fried chicken marinate) is a note, not part of that total. A note with no prep time (the brownies) has `prep: 0`, and the meta line then leaves prep out.
-- The week plan offers every recipe on every dinner day. `meal` is not used there, so the brownies (a snack) can be planned like a dinner.
+- Favorites and Week read the current recipe catalog from the Worker. Saved recipes replace bundled copies with the same ID, and new saved recipes can be loved or planned without rebuilding. Existing ratings and planned dinners stay attached to the recipe ID when its name changes.
+- The week plan offers every recipe on every dinner day. `meal` is not used there, so the brownies (a snack) can be planned like a dinner. The offline browser tests use the fixture build; the saved-catalog test runs against a separate plain Worker build.
 
 ## Browser checks
 

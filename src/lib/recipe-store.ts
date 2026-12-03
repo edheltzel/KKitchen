@@ -118,20 +118,21 @@ const seed = async (): Promise<ExampleRecipe[]> => {
   return [...(await recipesFromFiles())];
 };
 
+export const listRecipeCatalog = async (bucket: RecipeBucket) => {
+  const catalog = new Map((await seed()).map((recipe) => [recipe.id, { recipe, saved: false }]));
+  for (const key of await recipeKeys(bucket)) {
+    const file = await bucket.get(key);
+    if (file) {
+      const recipe = recipeFromFile(await file.text());
+      catalog.set(recipe.id, { recipe, saved: true });
+    }
+  }
+  return [...catalog.values()];
+};
+
 export const createRecipeStore = (bucket: RecipeBucket) => ({
   async list(): Promise<ExampleRecipe[]> {
-    const seeded = await seed();
-    const saved = new Map<string, ExampleRecipe>();
-    for (const key of await recipeKeys(bucket)) {
-      const file = await bucket.get(key);
-      if (file) {
-        const recipe = recipeFromFile(await file.text());
-        saved.set(recipe.id, recipe);
-      }
-    }
-    // A saved recipe replaces its seeded copy. The seeded recipes stay until someone edits them.
-    const ids = new Set([...seeded.map((recipe) => recipe.id), ...saved.keys()]);
-    return [...ids].map((id) => saved.get(id) ?? seeded.find((recipe) => recipe.id === id)!);
+    return (await listRecipeCatalog(bucket)).map(({ recipe }) => recipe);
   },
   async save(input: RecipeInput, etag?: string): Promise<ExampleRecipe> {
     const checked = checkRecipe(input);

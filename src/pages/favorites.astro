@@ -1,13 +1,16 @@
 ---
+import { env } from 'cloudflare:workers';
 import Base from '../layouts/Base.astro';
 import RecipeCard from '../components/RecipeCard.astro';
 import MePicker from '../components/MePicker.astro';
 import PlanSheet from '../components/PlanSheet.astro';
 import Banners from '../components/Banners.astro';
 import UndoBar from '../components/UndoBar.astro';
-import { exampleRecipes, isFixture } from '../data/examples';
+import { isFixture } from '../data/examples';
+import { liveRecipeHeaders, recipeCatalogFor } from '../lib/live-recipes';
 
-export const prerender = true;
+const catalog = await recipeCatalogFor(env.RECIPES);
+for (const [name, value] of Object.entries(liveRecipeHeaders)) Astro.response.headers.set(name, value);
 ---
 
 <Base title="Favorites · Kris's Kitchen" active="favorites">
@@ -24,7 +27,9 @@ export const prerender = true;
     <a href="/" class="btn btn-primary mt-4 inline-flex min-h-11 items-center rounded-full px-6">Recipes</a>
   </div>
   <div id="recipe-grid" class="kk-favorites mt-4 grid grid-cols-1 gap-3">
-    {exampleRecipes.map((recipe) => <RecipeCard recipe={recipe} startHidden />)}
+    {catalog.map(({ recipe, saved }) => (
+      <RecipeCard recipe={recipe} href={saved ? `/recipe/saved/${recipe.id}/` : undefined} startHidden />
+    ))}
   </div>
   <PlanSheet />
   <p id="plan-live" class="sr-only" aria-live="polite"></p>

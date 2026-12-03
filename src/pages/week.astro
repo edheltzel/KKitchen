@@ -1,10 +1,12 @@
 ---
+import { env } from 'cloudflare:workers';
 import Base from '../layouts/Base.astro';
-import { exampleRecipes, exampleTitle, isFixture } from '../data/examples';
+import { exampleTitle, isFixture } from '../data/examples';
+import { liveRecipeHeaders, recipesFor } from '../lib/live-recipes';
 
 const labels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-
-export const prerender = true;
+const recipes = await recipesFor(env.RECIPES);
+for (const [name, value] of Object.entries(liveRecipeHeaders)) Astro.response.headers.set(name, value);
 ---
 
 <Base title="Week · Kris's Kitchen" active="week">
@@ -28,7 +30,7 @@ export const prerender = true;
     <div class="modal-box mx-auto max-w-md rounded-t-3xl bg-base-100 p-0">
       <h2 id="add-title" class="px-5 pt-4 text-xl font-extrabold">Add a dinner</h2>
       <ul class="mt-2 px-3">
-        {exampleRecipes.map((recipe) => (
+        {recipes.map((recipe) => (
           <li>
             <button type="button" class="kk-sheet-row" data-id={recipe.id} data-name={recipe.name}>
               <span class="font-bold">{exampleTitle(recipe)}</span>

@@ -1,15 +1,15 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync, statSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createTestHarness } from 'wrangler';
 import { root, decode, theme, contrast } from './helpers.mjs';
 import { realNotes } from '../src/data/recipes.ts';
 import { parseState } from '../src/scripts/browse-state.ts';
 
-// `npm test` builds dist with KK_DATA=fixture (the old example recipes, for the other tests). This file builds the site the way
-// `npm run build` does, with no KK_DATA, into a temp folder, and proves that build holds only the three real recipes.
+// Render the plain build in isolation so the offline fixture cannot satisfy these checks.
 const IDS = ['fried-chicken', 'high-protein-brownies', 'slow-cooker-roast'];
 const TITLES = {
   'fried-chicken': 'Fried Chicken',
@@ -20,11 +20,27 @@ let out;
 const page = (rel) => decode(readFileSync(join(out, rel), 'utf8'));
 const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)]));
 
-before(() => {
+before(async () => {
   out = mkdtempSync(join(tmpdir(), 'kk-real-'));
   const env = { ...process.env };
   delete env.KK_DATA;
   execFileSync(join(root, 'node_modules/.bin/astro'), ['build', '--outDir', out], { cwd: root, env, stdio: 'pipe' });
+
+  const worker = createTestHarness({ workers: [{ configPath: join(out, 'server/wrangler.json') }] });
+  try {
+    await worker.listen();
+    const pages = await Promise.all(['week', 'favorites'].map(async (route) => {
+      const response = await worker.fetch(`/${route}/`);
+      assert.equal(response.status, 200, route);
+      return [route, await response.text()];
+    }));
+    for (const [route, html] of pages) {
+      mkdirSync(join(out, route), { recursive: true });
+      writeFileSync(join(out, route, 'index.html'), html);
+    }
+  } finally {
+    await worker.close();
+  }
 });
 after(() => rmSync(out, { recursive: true, force: true }));
 
