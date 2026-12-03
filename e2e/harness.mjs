@@ -29,7 +29,9 @@ export const PHONE_HEIGHT = 844;
 /** `dist` (optional) serves another build folder, e.g. a temp build of the real recipes while ./dist holds the fixture build. */
 export async function startHarness({ port = Number(process.env.PORT ?? 4399), debug = 9334, scheme = 'light', dist: distOption } = {}) {
   const dist = distOption ? resolve(distOption) : defaultDist;
-  const chromePath = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+  const chromePath = process.env.CHROME ?? (process.platform === 'linux'
+    ? 'google-chrome'
+    : '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome');
   const liveHeaders = headerRules(dist);
   const server = createServer((req, res) => {
     for (const [k, v] of Object.entries(liveHeaders)) res.setHeader(k, v);

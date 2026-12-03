@@ -26,6 +26,10 @@ npm run build
 - Time: the card and the meta line show prep + cook. A wait (the fried chicken marinate) is a note, not part of that total. A note with no prep time (the brownies) has `prep: 0`, and the meta line then leaves prep out.
 - The week plan offers every recipe on every dinner day. `meal` is not used there, so the brownies (a snack) can be planned like a dinner.
 
+## Browser checks
+
+The browser checks use `google-chrome` on `PATH` on Linux, including in hosted reviews. On a Mac, they use Google Chrome in `/Applications`. Set `CHROME` to use a different executable.
+
 ## Local recipe pilot
 
 Copy `pilot/.dev.vars.example` to `pilot/.dev.vars` and choose `PILOT_IMPORT_SECRET` before starting the pilot. The editor reads that file only when it starts. If you create or change the file while it is running, stop the pilot and start it again. The file stays on this computer. Signing in does not reveal it.
