@@ -1,5 +1,5 @@
 // EmDash drops a settled hold, so each save cycle registers a new one and keeps it through a failed retry.
-export const createNotesFlight = (send: (notes: string) => Promise<boolean>, onResult?: (saved: boolean, notes: string) => void) => {
+export const createNotesFlight = (send: (notes: string) => Promise<boolean>, onResult?: (saved: boolean, notes: string, latest: boolean) => void) => {
   let running = false;
   let pending: string | null = null;
   let cycle: { hold: Promise<void>; release: () => void } | null = null;
@@ -25,8 +25,9 @@ export const createNotesFlight = (send: (notes: string) => Promise<boolean>, onR
         } catch {
           saved = false;
         }
-        if (pending !== null) continue;
-        onResult?.(saved, notes);
+        const latest = pending === null;
+        onResult?.(saved, notes, latest);
+        if (!latest) continue;
         if (saved && cycle) {
           cycle.release();
           cycle = null;
@@ -69,6 +70,9 @@ export const createNotesGuard = (initial: string) => {
   };
 
   return {
+    wrote(text: string) {
+      saved = text;
+    },
     edit(value: string): NotesHold | null {
       if (value === saved) {
         release();
@@ -78,9 +82,13 @@ export const createNotesGuard = (initial: string) => {
     },
     finish(ok: boolean, written: string, field: string): { status: 'saved' | 'unsaved' | 'failed'; hold: NotesHold | null } {
       if (ok) saved = written;
+      if (!ok) {
+        if (field === saved) release();
+        return { status: 'failed', hold: field === saved ? null : openHold() };
+      }
       if (field === saved) {
         release();
-        return { status: ok ? 'saved' : 'failed', hold: null };
+        return { status: 'saved', hold: null };
       }
       return { status: 'unsaved', hold: openHold() };
     },
@@ -114,9 +122,11 @@ export const bindNotesForm = (form: HTMLFormElement): void => {
       body: JSON.stringify({ data: { notes } }),
     });
     return response.ok;
-  }, (saved, notes) => {
+  }, (saved, notes, latest) => {
+    if (saved) guard.wrote(notes);
+    if (!latest) return;
     const result = guard.finish(saved, notes, field?.value ?? '');
-    if (status) status.textContent = result.status === 'saved' ? 'Draft saved' : result.status === 'unsaved' ? 'Notes are not saved' : 'Draft was not saved';
+    if (status) status.textContent = result.status === 'saved' ? 'Draft saved' : result.status === 'failed' ? 'Draft was not saved' : 'Notes are not saved';
     announce(result.hold);
     document.dispatchEvent(new CustomEvent('emdash:save', { detail: { state: saved ? 'saved' : 'error' } }));
     if (saved) document.dispatchEvent(new CustomEvent('emdash:content-changed', { detail: { collection: 'recipes', id: draftEntryId } }));

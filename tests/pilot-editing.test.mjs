@@ -4,7 +4,7 @@ import { createServer } from 'vite';
 import astro from '@astrojs/vite-plugin-astro';
 import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import { editorFrom, editorProofMatches, identityFrom, isPrivatePhoto, mayOpenEditorSession, privatePhotoHeaders, signIdentity, signIn, withoutEditorContext } from '../pilot/src/gate.ts';
-import { createNotesFlight, createNotesGuard } from '../pilot/src/notes-save.ts';
+import { bindNotesForm, createNotesFlight, createNotesGuard } from '../pilot/src/notes-save.ts';
 
 const env = {
   PILOT_SECRET: 'local-pilot',
@@ -195,6 +195,7 @@ test('an unsaved notes edit holds publish until that text is saved', async () =>
   const duringSave = guard.finish(true, 'saved notes', 'saved notes plus more');
   assert.equal(duringSave.status, 'unsaved');
   assert.equal(duringSave.hold?.hold, typed.hold);
+  await flush();
   assert.equal(released, false);
   const saved = guard.finish(true, 'saved notes plus more', 'saved notes plus more');
   assert.equal(saved.status, 'saved');
@@ -203,6 +204,71 @@ test('an unsaved notes edit holds publish until that text is saved', async () =>
   const again = guard.edit('another replacement');
   assert.equal(again?.fresh, true);
   assert.notEqual(again.hold, typed.hold);
+});
+
+test('a failed notes save says it was not saved and remembers the last completed write', async () => {
+  const guard = createNotesGuard('old');
+  guard.wrote('saved while queued');
+  const matched = guard.finish(false, 'newer failed', 'saved while queued');
+  assert.equal(matched.status, 'failed');
+  assert.equal(matched.hold, null);
+  const stillTyped = guard.finish(false, 'typed', 'typed');
+  assert.equal(stillTyped.status, 'failed');
+  assert.notEqual(stillTyped.hold, null);
+});
+
+test('a queued newer notes save still records the earlier success', async () => {
+  const waiting = [];
+  const seen = [];
+  const flight = createNotesFlight((notes) => new Promise((resolve) => waiting.push({ notes, resolve })), (ok, notes, latest) => {
+    seen.push({ ok, notes, latest });
+  });
+  const first = flight.hold();
+  flight.submit('older');
+  await flush();
+  flight.submit('newer');
+  waiting[0].resolve(true);
+  await flush();
+  assert.deepEqual(seen, [{ ok: true, notes: 'older', latest: false }]);
+  let firstReleased = false;
+  first.then(() => { firstReleased = true; });
+  await flush();
+  assert.equal(firstReleased, false);
+  waiting[1].resolve(false);
+  await flush();
+  assert.deepEqual(seen[1], { ok: false, notes: 'newer', latest: true });
+  await flush();
+  assert.equal(firstReleased, false);
+});
+
+test('the announced notes hold stays open until the current text is saved', async () => {
+  const holds = [];
+  const field = { value: 'saved notes', listeners: {}, addEventListener(type, fn) { this.listeners[type] = fn; } };
+  const status = { textContent: '' };
+  const form = {
+    dataset: { entryId: 'entry-1' },
+    querySelector(sel) {
+      if (sel === 'textarea') return field;
+      if (sel === '[data-notes-status]') return status;
+      return null;
+    },
+    addEventListener() {},
+  };
+  const previous = globalThis.document;
+  globalThis.document = { dispatchEvent(event) { if (event.type === 'emdash:save-pending') holds.push(event.detail.done); } };
+  try {
+    bindNotesForm(form);
+    field.value = 'unsaved replacement';
+    field.listeners.input();
+    const hold = holds.at(-1);
+    let released = false;
+    hold.then(() => { released = true; });
+    await flush();
+    assert.equal(released, false);
+    assert.equal(status.textContent, 'Notes are not saved');
+  } finally {
+    globalThis.document = previous;
+  }
 });
 
 test('edit mode keeps the native title mark and a notes field', async () => {
