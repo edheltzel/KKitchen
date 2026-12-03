@@ -4,7 +4,7 @@ import { createServer } from 'vite';
 import astro from '@astrojs/vite-plugin-astro';
 import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import { editorFrom, editorProofMatches, identityFrom, isPrivatePhoto, mayOpenEditorSession, privatePhotoHeaders, signIdentity, signIn, withoutEditorContext } from '../pilot/src/gate.ts';
-import { createNotesFlight } from '../pilot/src/notes-save.ts';
+import { createNotesFlight, createNotesGuard } from '../pilot/src/notes-save.ts';
 
 const env = {
   PILOT_SECRET: 'local-pilot',
@@ -183,6 +183,26 @@ test('a newer notes save stays held when an earlier write is still running or fa
   waiting.shift()(true);
   await laterHold;
   assert.equal(laterReleased, true);
+});
+
+test('an unsaved notes edit holds publish until that text is saved', async () => {
+  // Publish reloads away notes typed after the last save, including edits made while a save is running.
+  const guard = createNotesGuard('saved notes');
+  const typed = guard.edit('saved notes plus more');
+  assert.equal(typed?.fresh, true);
+  let released = false;
+  typed.hold.then(() => { released = true; });
+  const duringSave = guard.finish(true, 'saved notes', 'saved notes plus more');
+  assert.equal(duringSave.status, 'unsaved');
+  assert.equal(duringSave.hold?.hold, typed.hold);
+  assert.equal(released, false);
+  const saved = guard.finish(true, 'saved notes plus more', 'saved notes plus more');
+  assert.equal(saved.status, 'saved');
+  await typed.hold;
+  assert.equal(released, true);
+  const again = guard.edit('another replacement');
+  assert.equal(again?.fresh, true);
+  assert.notEqual(again.hold, typed.hold);
 });
 
 test('edit mode keeps the native title mark and a notes field', async () => {
