@@ -13,6 +13,10 @@ const draftEntryId = editing ? (JSON.parse(titleRef) as { id: string }).id : '';
 // A textarea drops one leading line feed. The extra feed is only in the field source.
 const notesField = notes.startsWith('\n') ? `\n${notes}` : notes;
 ---
+<style>
+  form[data-notes-editor] { display: grid; gap: 0.5rem; max-width: 36rem; margin: 1rem 0; }
+  form[data-notes-editor] textarea { width: 100%; box-sizing: border-box; }
+</style>
 <article {...(editing ? entry.edit : {})} data-kitchen-id={data.kitchen_id} data-entry-id={entry.id}>
   <h1 {...(editing ? entry.edit.title ?? {} : {})}>{title}</h1>
   {photo?.migrated && photo.key ? <img src={`/${photo.key}`} alt="" /> : <p class="letter-tile" data-letter-tile>{title.charAt(0) || '?'}</p>}

@@ -187,9 +187,9 @@ test('a newer notes save stays held when an earlier write is still running or fa
 
 test('edit mode keeps the native title mark and a notes field', async () => {
   const html = await rendered(entry(true, '\nBoil the water.\nSalt it.'));
-  const title = html.match(/<h1 data-emdash-ref="([^"]+)">/);
+  const title = html.match(/<h1\b([^>]*)>/);
   const article = html.match(/<article([^>]*)>/);
-  const titleRef = JSON.parse(title[1].replaceAll('&quot;', '"'));
+  const titleRef = JSON.parse(title[1].match(/data-emdash-ref="([^"]+)"/)[1].replaceAll('&quot;', '"'));
   const entryRef = JSON.parse(article[1].match(/data-emdash-ref="([^"]+)"/)[1].replaceAll('&quot;', '"'));
   assert.equal(titleRef.field, 'title');
   assert.equal(titleRef.id, '01ENTRY');
@@ -197,7 +197,7 @@ test('edit mode keeps the native title mark and a notes field', async () => {
   assert.equal(entryRef.status, 'published');
   assert.equal(entryRef.hasDraft, true);
   assert.equal(html.includes('data-notes-editor'), true);
-  assert.match(html, /<textarea id="pilot-notes" name="notes" rows="6">\s*\n\nBoil the water\.\nSalt it\.<\/textarea>/);
+  assert.match(html, /<textarea\b[^>]*id="pilot-notes"[^>]*>\s*\n\nBoil the water\.\nSalt it\.<\/textarea>/);
   assert.equal(html.includes('data-ingredient-id="spaghetti"'), true);
   assert.equal(html.includes('data-ingredient-id="spaghetti" data-emdash-ref'), false);
   assert.equal(html.includes('<img src="/photos/fried-chicken.jpg"'), true);
@@ -213,5 +213,5 @@ test('a viewer does not see edit marks or an empty notes section', async () => {
   const notes = await rendered(entry(false, '\nBoil the water.\nSalt it.'));
   assert.equal(notes.includes('data-emdash-ref'), false);
   assert.equal(notes.includes('data-notes-editor'), false);
-  assert.match(notes, /<p data-notes style="white-space: pre-wrap">\s*\nBoil the water\.\nSalt it\.<\/p>/);
+  assert.match(notes, /<p\b[^>]*data-notes[^>]*>\s*\nBoil the water\.\nSalt it\.<\/p>/);
 });

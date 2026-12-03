@@ -16,10 +16,6 @@ Astro.response.headers.set('cdn-cache-control', 'no-store');
     <title>{entry.data.title}</title>
   </head>
   <body>
-    <style>
-      form[data-notes-editor] { display: grid; gap: 0.5rem; max-width: 36rem; margin: 1rem 0; }
-      form[data-notes-editor] textarea { width: 100%; box-sizing: border-box; }
-    </style>
     {isPreview && <p data-preview="draft">Draft preview</p>}
     <RecipeArticle entry={entry} />
   </body>
