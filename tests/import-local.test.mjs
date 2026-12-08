@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { localCopy, markImported } from '../src/scripts/import-local.ts';
+import { localCopy, markImported, weekPlanKey } from '../src/scripts/import-local.ts';
 
 const memory = (values) => {
   const stored = new Map(Object.entries(values));
@@ -40,4 +40,11 @@ test('a second visit after importing offers nothing', () => {
 
 test('a phone with nothing saved offers nothing', () => {
   assert.equal(localCopy(memory({})), null);
+});
+
+test('a plan made from a card is never offered as a leftover, even before the phone has imported', () => {
+  const storage = memory({});
+  storage.setItem(weekPlanKey(storage), JSON.stringify({ v: 1, entries: { '2026-11-16': { recipeId: 'roast', at: 1 } } }));
+  assert.equal(storage.getItem('kk:week'), null);
+  assert.equal(localCopy(storage), null);
 });

@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import { env } from 'cloudflare:workers';
-import { createRecipeStore, RecipeRejected, type PhotoUpload } from '../../lib/recipe-store';
+import { createRecipeStore, savedRecipeLink, RecipeRejected, type PhotoUpload } from '../../lib/recipe-store';
 import { readRecipeEdit } from '../../lib/recipe-edit';
 import { ensureRecipe } from '../../lib/recipes-row';
 
@@ -28,7 +28,8 @@ export const POST: APIRoute = async ({ request, locals }) => {
     const store = createRecipeStore(bucket);
     // Read the write token first so a save between this read and list() cannot be overwritten.
     const etag = (await bucket.head(`${id}.md`))?.etag;
-    const existing = (await store.list()).find((recipe) => recipe.id === id);
+    const catalog = await store.catalog();
+    const existing = catalog.find(({ recipe }) => recipe.id === id)?.recipe;
     const editing = form.has('version');
     if (!existing && editing) throw new RecipeRejected('This recipe is no longer available to edit.');
     if (existing && !editing) throw new RecipeRejected('A recipe already uses this ID. Please choose a different ID.');
@@ -37,8 +38,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
       ? { ...input, previous: existing, ...await readRecipeEdit(existing, form) }
       : { ...input, ingredients: text('ingredients'), method: text('method') }, etag);
       await ensureRecipe(env.DB, recipe.id);
-    const known = (await createRecipeStore(bucket).list()).some((item) => item.id === recipe.id && item === existing);
-    const location = known ? `/recipe/${recipe.id}/` : `/recipe/saved/${recipe.id}/`;
+    const location = savedRecipeLink(catalog, recipe.id);
     return new Response(null, { status: 303, headers: { location } });
   } catch (error) {
     if (error instanceof RecipeRejected) return new Response(error.message, { status: 422 });

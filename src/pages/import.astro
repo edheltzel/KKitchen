@@ -24,7 +24,8 @@ export const prerender = false;
   if (!copy) {
     summary.textContent = 'Nothing on this phone to copy.';
   } else {
-    summary.textContent = `${copy.ratings.length} ratings and ${copy.dinners.length} planned dinners.`;
+    const dinners = copy.dinners.length;
+    summary.textContent = `${copy.ratings.length} ratings and ${dinners} planned dinner${dinners === 1 ? '' : 's'}.`;
     actions.hidden = false;
   }
 

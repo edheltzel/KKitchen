@@ -50,11 +50,11 @@ test('empty state serializes to an empty string', () => {
 });
 
 test('unknown params and values from a hand-edited link are dropped; q is capped', () => {
-  const s = parseState('?meal=dinner,brunch&time=999&diet=Gluten&evil=1&q=' + 'a'.repeat(500), OPTIONS);
+  const s = parseState('?meal=dinner,brunch&time=999&diet=Gluten&evil=1&q=' + 'a'.repeat(3000), OPTIONS);
   assert.deepEqual(s.meal, ['dinner']);
   assert.deepEqual(s.time, []);
   assert.deepEqual(s.diet, []);
-  assert.equal(s.q.length, 100);
+  assert.equal(s.q.length, 2000);
 });
 
 // --- filter logic ---------------------------------------------------------------------------------

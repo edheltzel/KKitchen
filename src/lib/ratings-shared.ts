@@ -29,6 +29,9 @@ export const createSharedRatings = (db: D1Database) => {
     async lists(ids: readonly string[]): Promise<RatingLists> {
       return listsOf(await load(), ids);
     },
+    async importFor(person: Person, rows: readonly { recipeId: string; person: string; value: string }[]): Promise<void> {
+      for (const row of rows) if (row.person === person) await this.set(row.recipeId, person, row.value as Rating);
+    },
     async set(recipeId: string, person: Person, value: Rating | null): Promise<Ratings> {
       if (!(PEOPLE as readonly string[]).includes(person)) throw new TypeError('bad person');
       if (value !== null && !(RATINGS as readonly string[]).includes(value)) throw new TypeError('bad rating');

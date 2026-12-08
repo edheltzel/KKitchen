@@ -1,8 +1,8 @@
 // Day picker sheet on each recipe card and the recipe page: the third way to plan a dinner, after the Week page's Add and Remove.
 // Same store key and controller as the Week page. Text via textContent only.
 import { createWeekController } from './week-controller';
-import { createLocalWeekStore } from './week-store';
 import { phoneStorage } from './phone-storage';
+import { planStore, weekPlanKey } from './import-local';
 import { noteText, weekDays } from './week-plan';
 import { createWeekClient } from './week-shared-client';
 import type { createUndoSlot } from './undo-slot';
@@ -37,11 +37,13 @@ export function mountPlanSheet({
 
   const days = weekDays(new Date());
   const keys = days.map((d) => d.key);
-  const todayKey = days[(new Date().getDay() + 6) % 7].key;
+  const now = new Date();
+  const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   const longOf = (key: string) => days.find((d) => d.key === key)!.long;
   const shortOf = (key: string) => days.find((d) => d.key === key)!.short;
 
-  const store = createLocalWeekStore({ storage: phoneStorage(), knownRecipeIds: new Set(names.keys()) });
+  const storage = phoneStorage();
+  const store = planStore(storage, new Set(names.keys()));
   // A plan made from a card is shared too. The local store stays for the sheet's own Undo.
   const shared = createWeekClient();
   const controller = createWeekController({ store, days: keys });
@@ -157,7 +159,7 @@ export function mountPlanSheet({
   $('#week-retry').addEventListener('click', () => void controller.retry());
   render();
 
-  addEventListener('storage', (event) => event.key === 'kk:week' && void controller.refresh());
+  addEventListener('storage', (event) => event.key === weekPlanKey(storage) && void controller.refresh());
   addEventListener('pageshow', (event) => event.persisted && void controller.refresh());
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && void controller.refresh());
   void controller.init();

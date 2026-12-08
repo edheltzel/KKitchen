@@ -10,9 +10,15 @@ test('the week runs Monday to Sunday and contains today', () => {
   assert.deepEqual(weekDays(new Date(2026, 9, 29)).map((d) => d.long)[1], 'Tuesday');
 });
 
-test('Sunday belongs to the week that started the Monday before; Monday starts a new one', () => {
-  assert.equal(keys(new Date(2026, 9, 25))[0], '2026-10-19');
+test('Saturday still belongs to the week that is underway; Monday starts a new one', () => {
+  assert.equal(keys(new Date(2026, 9, 24))[0], '2026-10-19');
   assert.equal(keys(new Date(2026, 9, 26))[0], '2026-10-26');
+});
+
+test('on Sunday the week shown is the one starting tomorrow, so no day is already past', () => {
+  const sunday = new Date(2026, 11, 6);
+  assert.deepEqual(keys(sunday), ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13']);
+  assert.ok(keys(sunday).every((key) => key > '2026-12-06'));
 });
 
 test('weeks cross month, year and daylight-saving changes without skipping or repeating a day', () => {

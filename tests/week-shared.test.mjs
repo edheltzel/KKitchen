@@ -70,6 +70,17 @@ test('a replace that confirms the current list overwrites it', async () => {
   assert.deepEqual(saved.recipes, ['soup']);
 });
 
+test('two dinners added at the same moment cannot both win', async () => {
+  const week = createSharedWeek(fakeDb());
+  const [first, second] = await Promise.all([
+    week.set('2026-11-16', 'dinner', ['roast'], []),
+    week.set('2026-11-16', 'dinner', ['soup'], []),
+  ]);
+  const saved = [first, second].filter((result) => !result.conflict);
+  assert.equal(saved.length, 1);
+  assert.deepEqual((await week.get('2026-11-16', 'dinner')).recipes, saved[0].recipes);
+});
+
 test('a meal from an older week is still there', async () => {
   const week = createSharedWeek(fakeDb());
   await week.set('2026-10-05', 'breakfast', ['oats', 'eggs'], []);

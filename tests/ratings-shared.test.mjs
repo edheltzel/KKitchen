@@ -30,6 +30,17 @@ const fakeDb = () => {
 
 const ids = ['soup', 'roast'];
 
+test('a copy brought in by one person writes only that person\'s ratings', async () => {
+  const ratings = createSharedRatings(fakeDb());
+  await ratings.importFor('ed', [
+    { recipeId: 'soup', person: 'ed', value: 'loved' },
+    { recipeId: 'roast', person: 'kristina', value: 'loved' },
+  ]);
+  const saved = await ratings.load();
+  assert.equal(saved.soup.ed.value, 'loved');
+  assert.equal(saved.roast, undefined);
+});
+
 test('a recipe both loved is in all three lists', async () => {
   const ratings = createSharedRatings(fakeDb());
   await ratings.set('soup', 'ed', 'loved');

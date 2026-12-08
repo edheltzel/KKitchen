@@ -3,14 +3,13 @@ import { env } from 'cloudflare:workers';
 import { createSharedRatings } from '../../lib/ratings-shared';
 import { createSharedWeek } from '../../lib/week-shared';
 import { createSharedTicks } from '../../lib/ticks-shared';
-import type { Person, Rating } from '../../scripts/ratings';
 
 export const prerender = false;
 
 export const POST: APIRoute = async ({ request, locals }) => {
   const copy = await request.json();
   const ratings = createSharedRatings(env.DB);
-  for (const rating of copy.ratings ?? []) await ratings.set(rating.recipeId, rating.person as Person, rating.value as Rating);
+  await ratings.importFor(locals.person, copy.ratings ?? []);
   const week = createSharedWeek(env.DB);
   const skipped: string[] = [];
   for (const dinner of copy.dinners ?? []) {
