@@ -8,7 +8,7 @@ const MON = '2026-10-26', TUE = '2026-10-27', WED = '2026-10-28', THU = '2026-10
 const row = (day) => `#week-list li[data-day="${day}"]`;
 const dinner = (day) => `${row(day)} [data-meal="dinner"]`;
 const name = (day) => text(`${dinner(day)} [data-role="name"]`);
-const saved = async () => JSON.parse((await ev("localStorage.getItem('kk:week')")) ?? 'null');
+const saved = async () => JSON.parse((await ev("localStorage.getItem('kk:week-plan')")) ?? 'null');
 const addFor = async (day, recipe) => {
   // an empty dinner slot has "+ Add dinner"; tapping a dinner's name opens the same sheet to change it
   await click(`${dinner(day)} [data-role="add"], ${dinner(day)} [data-role="change"]`);
@@ -35,7 +35,7 @@ try {
   await sleep(200);
   check('picking a recipe closes the sheet and the dinner shows on Tuesday', !(await ev("document.querySelector('#add-sheet').open")) && (await name(TUE)) === 'Tomato Soup', await name(TUE));
   const s1 = await saved();
-  check('it is saved under the one key kk:week with a time', s1?.v === 1 && s1.entries[TUE]?.recipeId === 'example-3' && typeof s1.entries[TUE].at === 'number', JSON.stringify(s1));
+  check('it is saved under the one key kk:week-plan with a time', s1?.v === 1 && s1.entries[TUE]?.recipeId === 'example-3' && typeof s1.entries[TUE].at === 'number', JSON.stringify(s1));
   check('the Remove button is an icon: named "Remove <dish> from <day>", no visible word, no title, a hidden svg, outlined, a box of at least 44 by 44', await ev(`(() => { const b = document.querySelector('${dinner(TUE)} button[aria-label^="Remove "]'); const r = b.getBoundingClientRect(); const v = b.querySelector('svg'); return b.getAttribute('aria-label') === 'Remove Tomato Soup from Tuesday' && !b.hasAttribute('title') && b.textContent.trim() === '' && !!v && v.getAttribute('aria-hidden') === 'true' && r.height >= 44 && r.width >= 44 && getComputedStyle(b).borderTopWidth !== '0px'; })()`), JSON.stringify(await rect(`${row(TUE)} button[aria-label^="Remove "]`)));
 
   // 3. moving: planning a recipe that is on another day moves it and says so
@@ -87,20 +87,20 @@ try {
   await click(reveal);
   check('tapping the red Remove removes it', !(await ev(`!!document.querySelector('${dinner(THU)} [data-role="name"]')`)));
   await addFor(THU, 'example-1');
-  await ev("window.__writes = 0; const set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'kk:week') window.__writes++; return set.call(this, k, v); };");
+  await ev("window.__writes = 0; const set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'kk:week-plan') window.__writes++; return set.call(this, k, v); };");
   await ev(`(() => { const b = document.querySelector('${dinner(THU)} button[aria-label^="Remove "]'); b.click(); b.click(); b.click(); })()`);
   await sleep(300);
   check('three quick taps on Remove remove it once (one save)', (await ev('window.__writes')) === 1, String(await ev('window.__writes')));
-  // 7. the Undo bar takes the tab bar's place; Undo, a tap on nothing else, or 10 seconds, and the tab bar is back
+  // 7. the Undo bar sits above the tab bar; Undo, a tap on nothing else, or 10 seconds, and it goes
   await addFor(THU, 'example-1');
   const dock = await rect('.kk-dock');
   const tabs = () => ev("[...document.querySelectorAll('.kk-dock a')].map((a) => a.getAttribute('aria-current') === 'page' ? a.textContent.trim() : '').join('')");
   check('before anything is removed the tab bar shows and the Undo bar is hidden', (await visible('.kk-dock')) && !(await visible('#undo-bar')) && (await tabs()) === 'Week');
   await click(`${dinner(THU)} button[aria-label^="Remove "]`);
-  check('removing swaps the tab bar for the Undo bar', (await visible('#undo-bar')) && !(await visible('.kk-dock')));
+  check('removing shows the Undo bar and keeps the tab bar', (await visible('#undo-bar')) && (await visible('.kk-dock')));
   check('the Undo bar says what came off which day', (await text('#undo-text')) === 'Took Weeknight Pasta off Thu', await text('#undo-text'));
   const bar = await rect('#undo-bar');
-  check('the Undo bar is exactly the tab bar\'s height and sits where it was', Math.abs(bar.h - dock.h) < 1 && Math.abs(bar.y - dock.y) < 1, `${bar.h} vs ${dock.h}, y ${bar.y} vs ${dock.y}`);
+  check('the Undo bar is exactly the tab bar\'s height and sits right above it', Math.abs(bar.h - dock.h) < 1 && Math.abs(bar.y + bar.h - dock.y) < 1, `${bar.h} vs ${dock.h}, y ${bar.y} vs ${dock.y}`);
   check('the Undo button is at least 44px tall', (await rect('#undo-button')).h >= 44);
   await click('#undo-button');
   check('Undo puts the dinner back on the same day and the tab bar returns with Week still active', (await name(THU)) === 'Weeknight Pasta' && (await visible('.kk-dock')) && !(await visible('#undo-bar')) && (await tabs()) === 'Week');
@@ -116,7 +116,7 @@ try {
   check('planning something else ends the Undo offer', !(await visible('#undo-bar')) && (await visible('.kk-dock')));
   // 8. when saving fails: banner, controls paused, the change waits for Retry
   await addFor(THU, 'example-1');
-  await ev("window.__fail = true; const set2 = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (window.__fail && k === 'kk:week') throw new Error('full'); return set2.call(this, k, v); };");
+  await ev("window.__fail = true; const set2 = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (window.__fail && k === 'kk:week-plan') throw new Error('full'); return set2.call(this, k, v); };");
   await click(`${dinner(THU)} button[aria-label^="Remove "]`); // fails: the dinner is not removed, no Undo is offered
   check('a failed save shows "Week plan unavailable. Your changes will save when you tap Retry."', (await visible('#week-unavailable')) && (await text('#week-unavailable p')) === 'Week plan unavailable. Your changes will save when you tap Retry.', await text('#week-unavailable p'));
   check('a failed removal offers no Undo and the dinner is still shown', !(await visible('#undo-bar')) && (await visible('.kk-dock')) && (await name(THU)) === 'Weeknight Pasta');
@@ -130,7 +130,7 @@ try {
   check('Retry saves the waiting removal, the banner goes and the controls come back', !(await visible('#week-unavailable')) && (await visible(`${dinner(THU)} [data-role="add"]`)) && (await saved()).entries[THU].recipeId === null && !(await ev("[...document.querySelectorAll('#week-list button')].some((b) => b.disabled)")));
 
   // 9. room at the bottom: with every day filled, the last day and the hint clear the tab bar and the Undo bar
-  const seedAll = () => ev(`(() => { const at = Date.now(); const ids = ['example-1', 'example-2', 'example-3', 'example-4', 'example-5', 'example-6', 'example-1']; const days = ['${MON}', '${TUE}', '${WED}', '${THU}', '${FRI}', '${SAT}', '${SUN}']; localStorage.setItem('kk:week', JSON.stringify({ v: 1, entries: Object.fromEntries(days.map((d, i) => [d, { recipeId: ids[i], at }])) })); })()`);
+  const seedAll = () => ev(`(() => { const at = Date.now(); const ids = ['example-1', 'example-2', 'example-3', 'example-4', 'example-5', 'example-6', 'example-1']; const days = ['${MON}', '${TUE}', '${WED}', '${THU}', '${FRI}', '${SAT}', '${SUN}']; localStorage.setItem('kk:week-plan', JSON.stringify({ v: 1, entries: Object.fromEntries(days.map((d, i) => [d, { recipeId: ids[i], at }])) })); })()`);
   await seedAll();
   await goto('/week/');
   const clearance = async (barSel) => {
@@ -152,14 +152,14 @@ try {
 
   await seedAll();
   await goto('/week/');
-  await ev("const set3 = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'kk:week') throw new Error('full'); return set3.call(this, k, v); };");
+  await ev("const set3 = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'kk:week-plan') throw new Error('full'); return set3.call(this, k, v); };");
   await click(`${dinner(MON)} button[aria-label^="Remove "]`);
   const bannerGap = await clearance('#bottom-stack');
   check('with the Week plan unavailable banner on top of the tab bar, Sunday and the hint still clear the whole bottom stack', (await visible('#week-unavailable')) && bannerGap.gapRow >= 8 && bannerGap.gapHint >= 0, JSON.stringify(bannerGap));
 
   // 10. empty days are one compact row: at least 44px tall and clearly shorter than a day with a dinner
   await goto('/week/');
-  await ev(`localStorage.setItem('kk:week', JSON.stringify({ v: 1, entries: { '${TUE}': { recipeId: 'example-3', at: Date.now() } } }))`);
+  await ev(`localStorage.setItem('kk:week-plan', JSON.stringify({ v: 1, entries: { '${TUE}': { recipeId: 'example-3', at: Date.now() } } }))`);
   await goto('/week/');
   const filledH = (await rect(`${dinner(TUE)} [data-role="card"]`)).h, emptyH = (await rect(`${dinner(MON)} [data-role="add"]`)).h;
   check('an empty day is at least 44px tall', emptyH >= 44, String(emptyH));
@@ -170,7 +170,7 @@ try {
   const rm = `${dinner(TUE)} button[aria-label^="Remove "]`;
   const box = await rect(rm), cardBox = await rect(`${dinner(TUE)} [data-role="card"]`);
   check('on desktop the Remove icon button is at least 44 by 44 and the page does not scroll sideways', box.w >= 44 && box.h >= 44 && (await ev('document.documentElement.scrollWidth <= innerWidth')), JSON.stringify(box));
-  check('and it sits at the right end of its card, inside it', box.x + box.w <= cardBox.x + cardBox.w && box.x + box.w >= cardBox.x + cardBox.w - 24, JSON.stringify({ box, cardBox }));
+  check('and it sits inside its card', box.x >= cardBox.x && box.y >= cardBox.y && box.x + box.w <= cardBox.x + cardBox.w && box.y + box.h <= cardBox.y + cardBox.h, JSON.stringify({ box, cardBox }));
   await ev(`document.querySelector('${dinner(TUE)} [data-role="change"]').focus()`);
   for (let i = 0; i < 4 && !(await ev(`document.activeElement === document.querySelector('${rm}')`)); i++) {
     await h.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });

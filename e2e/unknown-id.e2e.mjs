@@ -17,7 +17,7 @@ try {
   });
   await goto('/week/');
   const at = Date.now();
-  await seed('kk:week', { v: 1, entries: { [THU]: { recipeId: GONE, at }, [FRI]: { recipeId: 'example-1', at } } });
+  await seed('kk:week-plan', { v: 1, entries: { [THU]: { recipeId: GONE, at }, [FRI]: { recipeId: 'example-1', at } } });
   await seed('kk:ratings', { v: 1, entries: { [GONE]: { ed: { value: 'loved', at }, kristina: { value: 'loved', at } }, 'example-2': { ed: { value: 'loved', at } } } });
   await seed('kk:ticks', { v: 1, ticks: { [GONE]: ['milk', 'flour'] } });
 
@@ -31,7 +31,7 @@ try {
   check('Week: a day planned with a real recipe still shows it', (await text(`${dinner(FRI)} [data-role="name"]`)) === 'Weeknight Pasta', await text(`${dinner(FRI)} [data-role="name"]`));
   check('Week: exactly one dinner card (the real one)', cards === 1, String(cards));
   check('Week: no console error or exception', (await errors()).length === 0, JSON.stringify(await errors()));
-  const stored = JSON.parse(await ev("localStorage.getItem('kk:week')"));
+  const stored = JSON.parse(await ev("localStorage.getItem('kk:week-plan')"));
   check('Week: showing the page does not erase the saved entry (it is only ignored)', stored.entries[THU]?.recipeId === GONE);
 
   // --- Recipes page: ratings and filters ------------------------------------------------------------------------

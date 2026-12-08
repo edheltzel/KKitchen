@@ -87,8 +87,8 @@ test('Done: "Dinner\'s ready" for a dinner, "All done" for anything else, the cl
     const heading = r.meal === 'dinner' ? "Dinner's ready" : 'All done';
     assert.match(html, new RegExp(`<h2[^>]*id="done-title"[^>]*>${heading}</h2>`), `${r.id} (${r.meal})`);
     assert.ok(html.includes('Ingredient checks are cleared for next time'));
-    assert.match(html, /data-rating="loved"[^>]*>[\s\S]*?Loved it/);
-    assert.match(html, /data-rating="not-for-us"[^>]*>[\s\S]*?Not for us/);
+    assert.match(html, /data-rating="loved"[^>]*aria-label="Loved it"/);
+    assert.match(html, /data-rating="not-for-us"[^>]*aria-label="Not for us"/);
     assert.match(html, /data-person="ed"[^>]*>Ed: not rated yet/);
     assert.match(html, /data-person="kristina"[^>]*>Kristina: not rated yet/);
     assert.match(html, /id="me-picker"/);
