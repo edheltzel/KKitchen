@@ -25,7 +25,11 @@ export const accessEmail = async (token: string | null, { team, aud }: { team: s
   try {
     const header = json(parts[0]);
     const claims = json(parts[1]);
-    const jwk = (await certs(team)).find((key) => key.kid === header.kid);
+    let jwk = (await certs(team)).find((key) => key.kid === header.kid);
+    if (!jwk) {
+      keysFor.delete(team);
+      jwk = (await certs(team)).find((key) => key.kid === header.kid);
+    }
     if (!jwk || header.alg !== 'RS256') return null;
     const key = await crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
     const signed = new TextEncoder().encode(`${parts[0]}.${parts[1]}`);
