@@ -1,23 +1,25 @@
 ---
 import Base from '../../layouts/Base.astro';
+import RecipeEditRows from '../../components/RecipeEditRows.astro';
 
 export const prerender = false;
 
 const meals = ['breakfast', 'lunch', 'dinner', 'snack'];
 ---
 
-<Base title="New recipe · Kris's Kitchen" active="recipes">
-  <a href="/" class="kk-back">Recipes</a>
+<Base title="New recipe · Kris's Kitchen" active="add">
+  <div class="flex items-center justify-between gap-2">
+    <a href="/" class="kk-back">Recipes</a>
+    <a href="/" class="btn btn-ghost btn-circle size-11" aria-label="Close editor" title="Close">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M5 5l10 10M15 5 5 15" /></svg>
+    </a>
+  </div>
   <h1 class="mt-1 text-3xl font-extrabold tracking-tight">New recipe</h1>
   <div class="kk-form-layout mt-4 lg:grid lg:grid-cols-2 lg:gap-8">
   <form method="post" action="/api/recipes" enctype="multipart/form-data" class="kk-form grid gap-4">
     <label class="grid gap-1">
       <span class="text-[13px] font-bold">Name</span>
       <input name="name" required class="input input-bordered h-12 w-full" />
-    </label>
-    <label class="grid gap-1">
-      <span class="text-[13px] font-bold">Id</span>
-      <input name="id" required pattern="[a-z0-9]+(-[a-z0-9]+)*" class="input input-bordered h-12 w-full" />
     </label>
     <div class="grid grid-cols-2 gap-3">
       <label class="grid gap-1">
@@ -35,15 +37,17 @@ const meals = ['breakfast', 'lunch', 'dinner', 'snack'];
       <span class="text-[13px] font-bold">Ingredients, one per line</span>
       <textarea name="ingredients" required rows="6" class="textarea textarea-bordered w-full"></textarea>
     </label>
-    <label class="grid gap-1">
-      <span class="text-[13px] font-bold">Method, one step per line</span>
-      <textarea name="method" required rows="8" class="textarea textarea-bordered w-full"></textarea>
-    </label>
+    <section aria-labelledby="new-method" class="grid min-w-0 gap-2">
+      <h2 id="new-method" class="text-[13px] font-bold">Method</h2>
+      <p class="text-[13px] text-kk-muted">Drag the handle to reorder steps.</p>
+      <RecipeEditRows prefix="step:" kind="step" rows={[{ key: '', text: '' }]} />
+    </section>
     <label class="grid gap-1">
       <span class="text-[13px] font-bold">Photo, optional</span>
       <input name="photo" type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif" class="kk-file w-full" />
     </label>
     <button class="btn btn-primary h-12 min-h-11 rounded-full">Save recipe</button>
+    <a href="/" class="btn btn-ghost h-12 min-h-11 rounded-full">Cancel</a>
   </form>
   <aside class="kk-preview">
     <h2 class="text-xl font-extrabold">Preview</h2>
@@ -64,10 +68,13 @@ const meals = ['breakfast', 'lunch', 'dinner', 'snack'];
       return item;
     }));
   };
-  form.addEventListener('input', () => {
+  const preview = () => {
     const data = new FormData(form);
     document.querySelector('#preview-name')!.textContent = String(data.get('name') || 'New recipe');
     fill('#preview-ingredients', String(data.get('ingredients') ?? '').split('\n'));
-    fill('#preview-method', String(data.get('method') ?? '').split('\n'));
-  });
+    fill('#preview-method', data.getAll('step:').map((step) => String(step).trim()));
+  };
+  form.addEventListener('input', preview);
+  form.addEventListener('click', () => requestAnimationFrame(preview));
+  form.addEventListener('pointerup', () => requestAnimationFrame(preview));
 </script>

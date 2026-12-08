@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import { env } from 'cloudflare:workers';
-import { createRecipeStore, savedRecipeLink, RecipeRejected, type PhotoUpload } from '../../lib/recipe-store';
+import { createRecipeStore, idFor, savedRecipeLink, RecipeRejected, type PhotoUpload } from '../../lib/recipe-store';
 import { readRecipeEdit } from '../../lib/recipe-edit';
 import { ensureRecipe } from '../../lib/recipes-row';
 
@@ -11,6 +11,9 @@ const photoOf = async (value: FormDataEntryValue | null): Promise<PhotoUpload | 
   return { type: value.type, size: value.size, data: await value.arrayBuffer() };
 };
 
+const stepsText = (form: FormData): string =>
+  form.getAll('step:').map((step) => String(step).trim().replace(/\s*\r?\n\s*/g, ' ')).join('\n');
+
 export const GET: APIRoute = async ({ locals }) => {
   const bucket = env.RECIPES;
   if (!bucket) return Response.json([]);
@@ -19,27 +22,43 @@ export const GET: APIRoute = async ({ locals }) => {
 };
 
 export const POST: APIRoute = async ({ request, locals }) => {
+  if (!locals.person) return new Response("Sign in to add a recipe.", { status: 401 });
   const bucket = env.RECIPES;
   if (!bucket) return new Response('Recipes are unavailable.', { status: 503 });
   try {
     const form = await request.formData();
     const text = (name: string) => String(form.get(name) ?? '');
-    const id = text('id');
+    const editing = form.has('version');
     const store = createRecipeStore(bucket);
+    const id = editing || text('id') || !text('name').trim()
+      ? text('id')
+      : idFor(text('name'), new Set((await store.catalog()).map(({ recipe }) => recipe.id)));
     // Read the write token first so a save between this read and list() cannot be overwritten.
     const etag = (await bucket.head(`${id}.md`))?.etag;
     const catalog = await store.catalog();
     const existing = catalog.find(({ recipe }) => recipe.id === id)?.recipe;
-    const editing = form.has('version');
     if (!existing && editing) throw new RecipeRejected('This recipe is no longer available to edit.');
     if (existing && !editing) throw new RecipeRejected('A recipe already uses this ID. Please choose a different ID.');
     const input = { id, name: text('name'), minutes: Number(text('minutes')) || 0, meal: text('meal'), photo: await photoOf(form.get('photo')) };
     const recipe = await store.save(existing
       ? { ...input, previous: existing, ...await readRecipeEdit(existing, form) }
-      : { ...input, ingredients: text('ingredients'), method: text('method') }, etag);
+      : { ...input, ingredients: text('ingredients'), method: form.has('method') ? text('method') : stepsText(form) }, etag);
       await ensureRecipe(env.DB, recipe.id);
     const location = savedRecipeLink(catalog, recipe.id);
     return new Response(null, { status: 303, headers: { location } });
+  } catch (error) {
+    if (error instanceof RecipeRejected) return new Response(error.message, { status: 422 });
+    throw error;
+  }
+};
+
+export const DELETE: APIRoute = async ({ url, locals }) => {
+  if (!locals.person) return new Response('Sign in to delete a recipe.', { status: 401 });
+  const bucket = env.RECIPES;
+  if (!bucket) return new Response('Recipes are unavailable.', { status: 503 });
+  try {
+    await createRecipeStore(bucket).remove(url.searchParams.get('id') ?? '');
+    return new Response(null, { status: 204 });
   } catch (error) {
     if (error instanceof RecipeRejected) return new Response(error.message, { status: 422 });
     throw error;

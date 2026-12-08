@@ -16,7 +16,12 @@ const version = await recipeEditVersion(recipe);
 ---
 
 <Base title={`Edit ${recipe.name} · Kris's Kitchen`} active="recipes">
-  <a href={recipeHref(recipe.id)} class="kk-back">{recipe.name}</a>
+  <div class="flex items-center justify-between gap-2">
+    <a href={recipeHref(recipe.id)} class="kk-back">{recipe.name}</a>
+    <a href={recipeHref(recipe.id)} class="btn btn-ghost btn-circle size-11" aria-label="Close editor" title="Close">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M5 5l10 10M15 5 5 15" /></svg>
+    </a>
+  </div>
   <h1 class="mt-1 text-3xl font-extrabold tracking-tight">Edit recipe</h1>
   <form method="post" action="/api/recipes" enctype="multipart/form-data" class="kk-form mt-4 grid gap-4">
     <input type="hidden" name="id" value={recipe.id} />
@@ -59,8 +64,10 @@ const version = await recipeEditVersion(recipe);
       <input name="photo" type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif" class="kk-file w-full" />
     </label>
     <button class="btn btn-primary h-12 min-h-11 rounded-full">Save recipe</button>
+    <a href={recipeHref(recipe.id)} class="btn btn-ghost h-12 min-h-11 rounded-full">Cancel</a>
       <p class="kk-form-error" hidden role="alert"></p>
   </form>
+  <button id="delete-recipe" type="button" data-id={recipe.id} data-name={recipe.name} class="btn btn-ghost mt-6 h-12 min-h-11 w-full rounded-full text-error">Delete recipe</button>
 </Base>
 
 <script>
@@ -82,6 +89,26 @@ const version = await recipeEditVersion(recipe);
     }).catch(() => {
       form.dataset.saving = '';
       error.textContent = 'The recipe did not save. Try again.';
+      error.hidden = false;
+    });
+  });
+
+  const remove = document.querySelector<HTMLButtonElement>('#delete-recipe')!;
+  remove.addEventListener('click', () => {
+    if (remove.disabled || !confirm(`Delete ${remove.dataset.name}? This cannot be undone.`)) return;
+    remove.disabled = true;
+    error.hidden = true;
+    void fetch(`/api/recipes?id=${encodeURIComponent(remove.dataset.id ?? '')}`, { method: 'delete' }).then(async (response) => {
+      if (response.ok) {
+        location.assign('/');
+        return;
+      }
+      remove.disabled = false;
+      error.textContent = response.status === 422 ? await response.text() : 'The recipe was not deleted. Try again.';
+      error.hidden = false;
+    }).catch(() => {
+      remove.disabled = false;
+      error.textContent = 'The recipe was not deleted. Try again.';
       error.hidden = false;
     });
   });
