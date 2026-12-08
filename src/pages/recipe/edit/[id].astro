@@ -59,5 +59,30 @@ const version = await recipeEditVersion(recipe);
       <input name="photo" type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif" class="kk-file w-full" />
     </label>
     <button class="btn btn-primary h-12 min-h-11 rounded-full">Save recipe</button>
+      <p class="kk-form-error" hidden role="alert"></p>
   </form>
 </Base>
+
+<script>
+  const form = document.querySelector<HTMLFormElement>('.kk-form')!;
+  const error = form.querySelector<HTMLElement>('.kk-form-error')!;
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (form.dataset.saving === 'on') return;
+    form.dataset.saving = 'on';
+    error.hidden = true;
+    void fetch(form.action, { method: 'post', body: new FormData(form), redirect: 'manual' }).then(async (response) => {
+      if (response.status === 303 || response.type === 'opaqueredirect') {
+        location.assign(response.headers.get('location') ?? form.querySelector<HTMLAnchorElement>('.kk-back')!.href);
+        return;
+      }
+      form.dataset.saving = '';
+      error.textContent = response.status === 422 ? await response.text() : 'The recipe did not save. Try again.';
+      error.hidden = false;
+    }).catch(() => {
+      form.dataset.saving = '';
+      error.textContent = 'The recipe did not save. Try again.';
+      error.hidden = false;
+    });
+  });
+</script>

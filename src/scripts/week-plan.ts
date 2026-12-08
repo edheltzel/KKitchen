@@ -25,11 +25,12 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 
 const pad = (n: number): string => String(n).padStart(2, '0');
 
-/** Monday to Sunday of the week that holds `today` (the phone's own calendar days). */
+/** Monday to Sunday of the week that holds `today`, or of the next week when every day of this one is already past. */
 export function weekDays(today: Date): WeekDay[] {
   const sinceMonday = (today.getDay() + 6) % 7;
+  const start = today.getDay() === 0 ? 7 : 0;
   return SHORT.map((short, i) => {
-    const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - sinceMonday + i);
+    const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - sinceMonday + start + i);
     return {
       key: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
       short,

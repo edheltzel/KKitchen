@@ -1,7 +1,7 @@
 // Wires the Week page: seven rows (Monday to Sunday of the phone's week), one dinner per day, Add a dinner
 // sheet, Remove. Every word from data goes in through textContent, never innerHTML.
 import { createWeekController } from './week-controller';
-import { createLocalWeekStore } from './week-store';
+import { planStore } from './import-local';
 import { phoneStorage } from './phone-storage';
 import { createUndoBar } from './undo-bar';
 import { noteText, weekDays, weekRange, type WeekDay } from './week-plan';
@@ -28,11 +28,12 @@ const longOf = (key: string) => dayOf(key).long;
 
 const rows = new Map<string, { li: HTMLElement; cell: HTMLElement }>();
 $('#week-range').textContent = weekRange(days);
-const prev = new Date(start);
-prev.setDate(prev.getDate() - 7);
-const prevKey = `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, '0')}-${String(prev.getDate()).padStart(2, '0')}`;
+const shown = new Date(days[0].key + 'T12:00:00');
+shown.setDate(shown.getDate() - 7);
+const prevKey = `${shown.getFullYear()}-${String(shown.getMonth() + 1).padStart(2, '0')}-${String(shown.getDate()).padStart(2, '0')}`;
 $('#week-prev').setAttribute('href', `?week=${prevKey}`);
-const todayKey = days[(new Date().getDay() + 6) % 7].key;
+const now = new Date();
+const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 document.querySelectorAll<HTMLElement>('#week-list li[data-slot]').forEach((li) => {
   const day = days[Number(li.dataset.slot)];
   li.dataset.day = day.key;
@@ -43,7 +44,7 @@ document.querySelectorAll<HTMLElement>('#week-list li[data-slot]').forEach((li) 
   rows.set(day.key, { li, cell: li.querySelector<HTMLElement>('.kk-week-cell')! });
 });
 
-const store = createLocalWeekStore({ storage: phoneStorage(), knownRecipeIds: new Set(recipes.keys()) });
+const store = planStore(phoneStorage(), new Set(recipes.keys()));
 const controller = createWeekController({ store, days: keys });
 const undoBar = createUndoBar({ bar: $('#undo-bar'), stack: $('#bottom-stack'), expire: () => controller.dismissUndo() });
 const undoText = $('#undo-text');

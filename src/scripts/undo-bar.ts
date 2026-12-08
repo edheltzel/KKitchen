@@ -1,4 +1,4 @@
-// The Undo bar that takes the tab bar's place (CSS swaps them on #bottom-stack[data-undo]). Shared by the
+// The Undo bar that sits above the tab bar (#bottom-stack[data-undo] marks it). Shared by the
 // ratings and the week plan. An Undo offer stays for `seconds`, then `expire` is called; showing the same
 // offer object again does not restart the clock.
 export function createUndoBar({

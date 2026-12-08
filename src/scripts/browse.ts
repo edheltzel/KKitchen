@@ -67,6 +67,7 @@ let state: BrowseState = parseState(location.search, options);
 
 const session = createSession(pageSession());
 const here = () => location.pathname + serializeState(state, options);
+
 // Remember this URL for the Recipes tab, and the scroll offset under this exact URL.
 const remember = () => {
   session.saveRecipesUrl(here());
@@ -190,9 +191,9 @@ async function startRatings(): Promise<void> {
   const signedIn = await identity;
   if (ratingsController) return;
   if (signedIn && !history.state?.kkImportOffered && !pageSession().getItem('kk:import-declined') && localCopy(phoneStorage())) {
-    // Back should dismiss this offer, even if the browser has to load this history entry again.
+    // Replace, not assign: Back returns to wherever the person was before Recipes, not to this offer.
     history.replaceState({ ...history.state, kkImportOffered: true }, '');
-    location.assign('/import/');
+    location.replace('/import/');
     return;
   }
 

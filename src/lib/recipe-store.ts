@@ -137,7 +137,13 @@ export const listRecipeCatalog = async (bucket: RecipeBucket, { skipUnreadable =
   return [...catalog.values()];
 };
 
+// A bundled recipe keeps its old address after a save. A recipe that exists only in the bucket needs the saved address.
+// The catalog is the one the caller already read, so answering the link never lists the bucket again.
+export const savedRecipeLink = (catalog: readonly { recipe: { id: string }; saved: boolean }[], id: string): string =>
+  catalog.some(({ recipe, saved }) => recipe.id === id && !saved) ? `/recipe/${id}/` : `/recipe/saved/${id}/`;
+
 export const createRecipeStore = (bucket: RecipeBucket) => ({
+  catalog: () => listRecipeCatalog(bucket),
   async list(): Promise<ExampleRecipe[]> {
     return (await listRecipeCatalog(bucket)).map(({ recipe }) => recipe);
   },

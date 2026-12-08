@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { createRecipeStore } from '../src/lib/recipe-store.ts';
+import { createRecipeStore, savedRecipeLink } from '../src/lib/recipe-store.ts';
 import { readRecipeEdit, recipeEditVersion } from '../src/lib/recipe-edit.ts';
 
 // A bucket in memory, standing in for the RECIPES bucket the endpoint writes to.
@@ -203,4 +203,27 @@ test('saving one recipe keeps the bundled ones', async () => {
   const recipes = await store.list();
   assert.ok(recipes.some((recipe) => recipe.id === 'tomato-soup'));
   assert.ok(recipes.some((recipe) => recipe.id === 'fried-chicken'));
+});
+
+const countingBucket = () => {
+  const bucket = memoryBucket();
+  let reads = 0;
+  return { reads: () => reads, wrapped: { ...bucket, list: async (options) => (reads += 1, bucket.list(options)) } };
+};
+
+test('the link for a saved recipe is decided from the one catalog read the save already did', async () => {
+  const fresh = countingBucket();
+  const created = createRecipeStore(fresh.wrapped);
+  const before = await created.catalog();
+  await created.save(soup);
+  assert.equal(savedRecipeLink(before, 'tomato-soup'), '/recipe/saved/tomato-soup/');
+  assert.equal(fresh.reads(), 1);
+
+  const again = countingBucket();
+  const edited = createRecipeStore(again.wrapped);
+  const catalog = await edited.catalog();
+  const bundled = catalog.find(({ recipe }) => recipe.id === 'fried-chicken').recipe;
+  await edited.save({ id: bundled.id, name: 'Renamed chicken', minutes: bundled.minutes, meal: bundled.meal, previous: bundled, groups: bundled.groups, steps: bundled.steps });
+  assert.equal(savedRecipeLink(catalog, bundled.id), '/recipe/fried-chicken/');
+  assert.equal(again.reads(), 1);
 });
