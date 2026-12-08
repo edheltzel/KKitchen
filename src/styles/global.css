@@ -144,6 +144,22 @@
   border-radius: 9999px;
   transition: background-color 0.15s ease-out;
 }
+.kk-dock > a[data-tab='add'] {
+  min-width: 2.75rem;
+}
+.kk-dock > a[data-tab='add'] .kk-pill {
+  width: 2.75rem;
+  height: 2.75rem;
+  background-color: var(--color-primary);
+  color: var(--color-primary-content);
+}
+.kk-dock > a[data-tab='add'] .dock-label {
+  color: var(--kk-accent-text);
+}
+.kk-dock > a[data-tab='add'].dock-active .kk-pill {
+  background-color: var(--kk-accent-text);
+  color: var(--color-primary-content);
+}
 .kk-dock .dock-label {
   font-size: 0.75rem;
   font-weight: 700;
@@ -289,21 +305,28 @@
 }
 .kk-rate-buttons {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.25rem;
 }
 .kk-rate-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-height: 2.75rem;
-  min-width: 0;
-  padding: 0 0.25rem;
+  min-width: 2.75rem;
+  padding: 0;
   border-radius: 0.75rem;
   border: 1px solid var(--color-base-300);
   background: var(--kk-card);
   color: var(--color-base-content);
-  font-size: 0.8125rem;
-  font-weight: 700;
-  line-height: 1.1;
   -webkit-tap-highlight-color: transparent;
+}
+.kk-rate-icon {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+.kk-rate-btn[aria-pressed='true'] .kk-rate-icon {
+  fill: currentColor;
 }
 .kk-rate-btn[aria-pressed='true'][data-rating='loved'] {
   border-color: var(--color-primary);
@@ -527,6 +550,10 @@
   color: var(--kk-accent-text);
 }
 .kk-plan-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
   min-width: 2.75rem;
   min-height: 2.75rem;
   margin-left: auto;
@@ -595,6 +622,16 @@
   color: var(--kk-accent-text);
   font-weight: 700;
 }
+[data-recipe-rows] [data-drag] {
+  cursor: grab;
+  touch-action: none;
+}
+[data-recipe-rows] li[data-dragging] {
+  opacity: 0.6;
+}
+[data-recipe-rows] li[data-dragging] [data-drag] {
+  cursor: grabbing;
+}
 .kk-hero {
   /* A short strip on the phone so the title and the first ingredient stay in view; the full 16:9 photo from tablet width up. */
   height: 8.75rem;
@@ -616,10 +653,10 @@
   font-size: 1.125rem;
   font-weight: 800;
 }
-/* The recipe page's one row of three actions: Loved it, Not for us, Plan (outlined). */
+/* The recipe page's one row of actions: the three rating icons, then Plan (outlined). */
 .kk-actions {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0.5rem;
   margin-top: 0.75rem;
 }
@@ -982,6 +1019,7 @@
 }
 .kk-cook-rate {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
   margin-top: 0.75rem;
 }

@@ -5,7 +5,7 @@ import { startHarness, PHONE_HEIGHT } from './harness.mjs';
 const h = await startHarness();
 const { ev, check, goto, text, visible, click, sleep, rect } = h;
 const TUE = '2026-10-27', THU = '2026-10-29';
-const saved = async () => JSON.parse((await ev("localStorage.getItem('kk:week')")) ?? 'null');
+const saved = async () => JSON.parse((await ev("localStorage.getItem('kk:week-plan')")) ?? 'null');
 const card = (id) => `#recipe-grid [data-id="${id}"]`;
 const status = (id) => text(`${card(id)} [data-role="plan-status"]`);
 const plan = async (id, slot) => {
@@ -70,7 +70,7 @@ try {
   await goto('/');
   check('after closing and reopening, the cards still say where each dinner is', (await status('example-1')) === 'On Thu');
 
-  await ev("window.__fail = true; const set2 = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (window.__fail && k === 'kk:week') throw new Error('full'); return set2.call(this, k, v); };");
+  await ev("window.__fail = true; const set2 = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (window.__fail && k === 'kk:week-plan') throw new Error('full'); return set2.call(this, k, v); };");
   await plan('example-4', 5);
   check('a failed save shows the Week plan banner, Plan buttons pause', (await visible('#week-unavailable')) && (await text('#week-unavailable p')) === 'Week plan unavailable. Your changes will save when you tap Retry.' && (await ev("[...document.querySelectorAll('[data-role=\"plan\"]')].every((b) => b.disabled)")));
   check('Retry is at least 44px tall', (await rect('#week-retry')).h >= 44);

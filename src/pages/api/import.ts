@@ -7,6 +7,7 @@ import { createSharedTicks } from '../../lib/ticks-shared';
 export const prerender = false;
 
 export const POST: APIRoute = async ({ request, locals }) => {
+  if (!locals.person) return new Response("Sign in first.", { status: 401 });
   const copy = await request.json();
   const ratings = createSharedRatings(env.DB);
   await ratings.importFor(locals.person, copy.ratings ?? []);

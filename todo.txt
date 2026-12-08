@@ -13,7 +13,7 @@ x 2026-11-18 2026-11-18 Build the shared kitchen from the plan +kriskitchen note
 x 2026-11-18 2026-11-18 U2 sign-in for two people: Cloudflare Access identity mapped to Ed or Kristina, others rejected +kriskitchen note:/Users/ed/Developer/KrisKitchen/docs/plans/2026-11-18-shared-kitchen-plan.md
 x 2026-11-18 2026-11-18 U3 recipes become markdown: the three real recipes seeded into R2 and read at request time +kriskitchen note:/Users/ed/Developer/KrisKitchen/docs/plans/2026-11-18-shared-kitchen-plan.md
 x 2026-11-18 2026-11-18 U4 the recipe form: plain inputs that write a recipe to R2 so the other person sees it without a deploy +kriskitchen note:/Users/ed/Developer/KrisKitchen/docs/plans/2026-11-18-shared-kitchen-plan.md
-2026-11-24 Deploy the shared kitchen to the kriskitchen Worker: create the D1 database and the R2 bucket, put the real database_id in wrangler.jsonc, then sign in as Ed and Kristina to check Access +kriskitchen
+2026-11-24 If Kristina hits a sign-in problem, check her email on the kriskitchen Access policy in Zero Trust (her live test skipped by Ed 2026-12-08) +kriskitchen
 x 2026-12-06 2026-11-24 Planning from a card still writes the phone's kk:week, so the next Recipes visit redirects to /import (src/scripts/browse.ts:24, import-local.ts localCopy); also breaks e2e/plan reopen check +kriskitchen
 x 2026-12-06 2026-11-24 Local D1 was made before meal_slots.seen existed and db/schema.sql has no migration; add a migrations folder so local and remote D1 match +kriskitchen
 x 2026-12-06 2026-12-06 Double-tapping Save on a recipe edit stays on the form +kriskitchen
@@ -24,3 +24,4 @@ x 2026-12-06 2026-12-06 Card plans and the Week page share one plan key +kriskit
 x 2026-12-06 2026-12-06 Week columns keep a dinner name readable at desktop width +kriskitchen
 x 2026-12-06 2026-12-06 Back from the import offer leaves it, and a search keeps 2000 characters +kriskitchen
 x 2026-12-07 2026-12-07 The 30 min filter keeps a recipe of exactly 30 minutes; the failing test was run without KK_DATA=fixture +kriskitchen
+2026-12-08 Commit the Access rollback, recipe delete and test updates (deployed 2026-12-08, uncommitted) +kriskitchen

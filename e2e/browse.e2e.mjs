@@ -195,9 +195,9 @@ try {
   check('tapping Loved it again clears it and the favorite goes away', (await pressed(rb('example-1', 'loved'))) === 'false' && (await status('example-1', 'kristina')) === 'Kristina: not rated yet' && !(await badge('example-1')));
   check('removing a Family favorite shows the Undo bar', (await visible('#undo-bar')) && (await text('#undo-text')) === 'Family favorite removed' && (await ev("document.querySelector('#undo-bar').getAttribute('role')")) === 'status');
   const bar = await rect('#undo-bar');
-  check('Undo bar REPLACES the tab bar: tab bar not visible and out of the accessibility tree', !(await visible('nav[aria-label="Main"]')) && (await ev("getComputedStyle(document.querySelector('nav[aria-label=\"Main\"]')).display")) === 'none', JSON.stringify(bar));
-  check('while the Undo bar replaces it, the tab bar still marks Recipes as the current tab (aria-current and dock-active)', await activeTabKept());
-  check('Undo bar sits exactly where the tab bar was: same bottom edge, same height, flush with the screen bottom', Math.abs(bar.bottom - dockBefore.bottom) < 0.5 && Math.abs(bar.height - dockBefore.height) < 0.5, `${JSON.stringify(bar)} vs ${JSON.stringify(dockBefore)}`);
+  check('the tab bar stays visible while the Undo bar shows', await visible('nav[aria-label="Main"]'), JSON.stringify(bar));
+  check('while the Undo bar shows, the tab bar still marks Recipes as the current tab (aria-current and dock-active)', await activeTabKept());
+  check('Undo bar sits directly above the tab bar, same height, and the tab bar keeps its place', Math.abs(bar.bottom - dockBefore.top) < 0.5 && Math.abs(bar.height - dockBefore.height) < 0.5 && Math.abs((await rect('nav[aria-label="Main"]')).bottom - dockBefore.bottom) < 0.5, `${JSON.stringify(bar)} vs ${JSON.stringify(dockBefore)}`);
   check('Undo target is at least 44pt and inside the bar', (await ev("(() => { const r = document.querySelector('#undo-button').getBoundingClientRect(); const b = document.querySelector('#undo-bar').getBoundingClientRect(); return r.height >= 43.5 && r.width >= 43.5 && r.top >= b.top && r.bottom <= b.bottom && r.right <= innerWidth; })()")));
   check('nothing else stacks above the search bar while Undo shows (the bottom card is not covered by a second bar)', !(await visible('#ratings-unavailable')) && (await ev("document.querySelector('#search-form').getBoundingClientRect().bottom <= document.querySelector('#undo-bar').getBoundingClientRect().top + 0.5")));
   await click('#undo-button');
@@ -221,7 +221,7 @@ try {
   // 10 s timer is recorded and shortened: the check is that the page asks for 10000 ms and that firing it restores the tab bar.
   await ev("window.__delays = []; window.__realTimeout = window.setTimeout; window.setTimeout = (fn, ms, ...a) => { window.__delays.push(ms); return window.__realTimeout(fn, ms === 10000 ? 400 : ms, ...a); }");
   await click(rb('example-1', 'loved'));
-  check('(setup) Undo bar showing for the timeout check', await visible('#undo-bar') && !(await visible('nav[aria-label="Main"]')));
+  check('(setup) Undo bar showing for the timeout check', await visible('#undo-bar'));
   check('the Undo offer asks for a 10 second timer', await ev('window.__delays.includes(10000)'));
   await waitFor("document.querySelector('#undo-bar').hidden");
   await ev('window.setTimeout = window.__realTimeout');
@@ -232,7 +232,7 @@ try {
   check('an ordinary rating that removes no favorite shows no Undo bar', !(await visible('#undo-bar')) && !(await badge('example-4')));
   // Undo bar showing, then a save fails: the banner must win, the Undo bar must go, and Retry must stay reachable above the tab bar
   await click(rb('example-1', 'loved'));
-  check('(setup) Undo bar showing before a failed save', (await visible('#undo-bar')) && !(await visible('nav[aria-label="Main"]')));
+  check('(setup) Undo bar showing before a failed save', await visible('#undo-bar'));
   await ev("window.__realSet2 = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'kk:ratings') throw new Error('full'); return window.__realSet2.call(this, k, v); }");
   await click(rb('example-4', 'not-for-us'));
   check('failed save while Undo showed: banner shows, Undo bar is gone, tab bar is back', (await visible('#ratings-unavailable')) && !(await visible('#undo-bar')) && (await visible('nav[aria-label="Main"]')) && (await activeTabKept()));

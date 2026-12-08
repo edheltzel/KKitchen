@@ -40,6 +40,13 @@ export const checkPhoto = (photo: PhotoUpload): string => {
 const MEALS = ['breakfast', 'lunch', 'dinner', 'snack'];
 const ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
+export const idFor = (name: string, taken: ReadonlySet<string>): string => {
+  const base = name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60).replace(/-+$/, '') || 'recipe';
+  let id = base;
+  for (let n = 2; taken.has(id); n++) id = `${base}-${n}`;
+  return id;
+};
+
 export class RecipeRejected extends Error {
   constructor(message: string) {
     super(message);
@@ -55,8 +62,8 @@ const newStructure = (ingredients: string, method: string): RecipeStructure => (
 });
 
 export const checkRecipe = (input: RecipeInput): ExampleRecipe => {
-  if (!ID.test(input.id)) throw new RecipeRejected('A recipe needs an id of lowercase letters, numbers and dashes.');
   if (!input.name.trim()) throw new RecipeRejected('A recipe needs a name.');
+  if (!ID.test(input.id)) throw new RecipeRejected('A recipe needs an id of lowercase letters, numbers and dashes.');
   if (!MEALS.includes(input.meal)) throw new RecipeRejected('A recipe needs a meal: breakfast, lunch, dinner or snack.');
   if (!Number.isFinite(input.minutes) || input.minutes < 0) throw new RecipeRejected('Total minutes must be zero or more.');
   const previous = input.previous;
@@ -96,12 +103,14 @@ export interface RecipeBucket {
   list(options?: { cursor?: string }): Promise<{ objects: { key: string }[]; truncated?: boolean; cursor?: string }>;
 }
 
-const recipeKeys = async (bucket: RecipeBucket): Promise<string[]> => {
+const REMOVED = 'deleted/';
+
+const bucketKeys = async (bucket: RecipeBucket): Promise<string[]> => {
   const keys: string[] = [];
   let cursor: string | undefined;
   do {
     const page = await bucket.list(cursor ? { cursor } : undefined);
-    keys.push(...page.objects.map((object) => object.key).filter((key) => key.endsWith('.md')));
+    keys.push(...page.objects.map((object) => object.key));
     cursor = page.truncated ? page.cursor : undefined;
   } while (cursor);
   return keys;
@@ -121,8 +130,10 @@ const seed = async (): Promise<ExampleRecipe[]> => {
 };
 
 export const listRecipeCatalog = async (bucket: RecipeBucket, { skipUnreadable = false } = {}) => {
-  const catalog = new Map((await seed()).map((recipe) => [recipe.id, { recipe, saved: false }]));
-  for (const key of await recipeKeys(bucket)) {
+  const keys = await bucketKeys(bucket);
+  const removed = new Set(keys.filter((key) => key.startsWith(REMOVED)).map((key) => key.slice(REMOVED.length)));
+  const catalog = new Map((await seed()).filter((recipe) => !removed.has(recipe.id)).map((recipe) => [recipe.id, { recipe, saved: false }]));
+  for (const key of keys.filter((key) => key.endsWith('.md'))) {
     const file = await bucket.get(key);
     if (!file) continue;
     const text = await file.text();
@@ -162,5 +173,14 @@ export const createRecipeStore = (bucket: RecipeBucket) => ({
         : 'A recipe already uses this ID. Please choose a different ID.');
     }
     return recipe;
+  },
+    async remove(id: string): Promise<void> {
+    const entry = (await listRecipeCatalog(bucket)).find(({ recipe }) => recipe.id === id);
+    if (!entry) throw new RecipeRejected('This recipe is already gone.');
+    await bucket.put(`${REMOVED}${id}`, '');
+    if (!entry.saved) return;
+    await bucket.delete(`${id}.md`);
+    const photo = entry.recipe.photo;
+    if (photo?.startsWith(`photos/${id}-`) && PHOTO_KEY.test(photo)) await bucket.delete(photo);
   },
 });

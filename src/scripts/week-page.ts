@@ -1,7 +1,7 @@
 // Wires the Week page: seven rows (Monday to Sunday of the phone's week), one dinner per day, Add a dinner
 // sheet, Remove. Every word from data goes in through textContent, never innerHTML.
 import { createWeekController } from './week-controller';
-import { planStore } from './import-local';
+import { planStore, PLAN_KEY } from './import-local';
 import { phoneStorage } from './phone-storage';
 import { createUndoBar } from './undo-bar';
 import { noteText, weekDays, weekRange, type WeekDay } from './week-plan';
@@ -264,5 +264,5 @@ document.addEventListener('visibilitychange', () => {
 });
 $('#week-retry').addEventListener('click', () => void controller.retry());
 $('#undo-button').addEventListener('click', () => void controller.undo());
-addEventListener('storage', (event) => event.key === 'kk:week' && void controller.refresh());
+addEventListener('storage', (event) => event.key === PLAN_KEY && void controller.refresh());
 void controller.init();

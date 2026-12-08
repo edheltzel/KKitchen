@@ -12,6 +12,9 @@ const label = kind === 'ingredient' ? 'Ingredient' : 'Step';
     {rows.map((row, index) => (
       <li>
         <div class="flex items-start gap-1">
+          <button type="button" data-drag class="btn btn-ghost btn-square size-11 shrink-0" aria-label={`Drag to reorder ${kind}`} title="Drag to reorder" hidden>
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><circle cx="5.5" cy="3.5" r="1.25" /><circle cx="10.5" cy="3.5" r="1.25" /><circle cx="5.5" cy="8" r="1.25" /><circle cx="10.5" cy="8" r="1.25" /><circle cx="5.5" cy="12.5" r="1.25" /><circle cx="10.5" cy="12.5" r="1.25" /></svg>
+          </button>
           <textarea name={`${prefix}${row.key}`} aria-label={`${label} ${index + 1}`} rows={kind === 'ingredient' ? 2 : 3} class="textarea textarea-bordered min-h-11 min-w-0 flex-1 field-sizing-content">{row.text}</textarea>
           <button type="button" data-move="up" class="btn btn-ghost btn-square size-11" aria-label={`Move ${kind} up`} hidden disabled={index === 0}>
             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m3 10 5-5 5 5" /></svg>
@@ -39,6 +42,8 @@ const label = kind === 'ingredient' ? 'Ingredient' : 'Step';
       const rows = Array.from(container.querySelectorAll('li'));
       rows.forEach((row, index) => {
         row.querySelector('textarea')?.setAttribute('aria-label', `${label} ${index + 1}`);
+        const drag = row.querySelector<HTMLButtonElement>('[data-drag]');
+        if (drag) drag.hidden = false;
         const up = row.querySelector<HTMLButtonElement>('[data-move="up"]');
         const down = row.querySelector<HTMLButtonElement>('[data-move="down"]');
         if (up) {
@@ -64,6 +69,39 @@ const label = kind === 'ingredient' ? 'Ingredient' : 'Step';
       list.append(row);
       updateRows();
       field.focus();
+    });
+
+    list.addEventListener('pointerdown', (event) => {
+      const handle = event.target instanceof Element ? event.target.closest<HTMLButtonElement>('[data-drag]') : null;
+      const row = handle?.closest('li');
+      if (!handle || !row) return;
+      event.preventDefault();
+            row.dataset.dragging = 'on';
+      const middle = (item: Element) => {
+        const box = item.getBoundingClientRect();
+        return box.top + box.height / 2;
+      };
+      const move = (moved: PointerEvent) => {
+        let changed = false;
+        for (let prev = row.previousElementSibling; prev && moved.clientY < middle(prev); prev = row.previousElementSibling) {
+          row.after(prev);
+          changed = true;
+        }
+        for (let next = row.nextElementSibling; next && moved.clientY > middle(next); next = row.nextElementSibling) {
+          row.before(next);
+          changed = true;
+        }
+        if (changed) updateRows();
+      };
+      const end = () => {
+        delete row.dataset.dragging;
+        document.removeEventListener('pointermove', move);
+        document.removeEventListener('pointerup', end);
+        document.removeEventListener('pointercancel', end);
+      };
+      document.addEventListener('pointermove', move);
+      document.addEventListener('pointerup', end);
+      document.addEventListener('pointercancel', end);
     });
 
     list.addEventListener('click', (event) => {

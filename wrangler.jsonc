@@ -10,7 +10,7 @@
     {
       "binding": "DB",
       "database_name": "kris-kitchen",
-      "database_id": "local-kris-kitchen"
+      "database_id": "d23c0fad-ba58-436f-a78e-fbb1c463abe7"
     }
   ],
   "r2_buckets": [
@@ -20,7 +20,9 @@
     }
   ],
   "vars": {
-    "KK_DATA": ""
+    "KK_DATA": "",
+    "ACCESS_TEAM": "rdmcrew.cloudflareaccess.com",
+    "ACCESS_AUD": "8212e93104f60f6bef69e4f9896f173877724b7741b7a4a6fc9b67e47f88e1a7"
   },
   "access": {
     "dev": {

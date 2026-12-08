@@ -13,7 +13,7 @@ test('every card has its id and a compact rating row: Loved it, It was fine and 
   assert.deepEqual(ids, ['example-1', 'example-2', 'example-3', 'example-4', 'example-5', 'example-6']);
   for (const a of articles) {
     assert.match(a, /role="group"[^>]*aria-label="Ratings for Example recipe: [^"]+"/);
-    const buttons = [...a.matchAll(/<button[^>]*data-rating="([\w-]+)"[^>]*>([^<]*)<\/button>/g)];
+    const buttons = [...a.matchAll(/<button[^>]*data-rating="([\w-]+)"[^>]*aria-label="([^"]*)"[^>]*>/g)];
     assert.deepEqual(buttons.map((b) => [b[1], b[2].trim()]), [['loved', 'Loved it'], ['fine', 'It was fine'], ['not-for-us', 'Not for us']]);
     for (const b of buttons) {
       assert.match(b[0], /aria-pressed="false"/);

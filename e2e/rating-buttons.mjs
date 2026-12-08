@@ -6,6 +6,6 @@ export const ratingButtonsFit = (buttons) => buttons.every(({ width, height, fit
 export const readRatingGroups = (ev, selector) => ev(`Array.from(document.querySelectorAll(${JSON.stringify(selector)}), (group) =>
   Array.from(group.querySelectorAll('button[data-rating]'), (button) => {
     const { top, width, height } = button.getBoundingClientRect();
-    return { label: button.innerText.trim(), top, width, height,
+    return { label: button.getAttribute('aria-label'), top, width, height,
       fits: button.scrollWidth <= button.clientWidth && button.scrollHeight <= button.clientHeight };
   }))`);

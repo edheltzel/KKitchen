@@ -104,6 +104,72 @@ try {
   } else {
     check('A saved-only dinner can be picked and kept on Week', false, 'recipe missing from picker');
   }
+
+  await goto('/recipe/new/', exists('[data-recipe-rows] [data-drag]'));
+
+  check('The new recipe form has no id field and a close button', !(await ev(exists('input[name="id"]'))) && (await ev(exists('a[aria-label="Close editor"]'))));
+
+  await ev(`(() => {
+
+    const form = document.querySelector('form[action="/api/recipes"]');
+
+    form.querySelector('input[name="name"]').value = 'Café Crème Toast';
+
+    form.querySelector('textarea[name="ingredients"]').value = 'bread';
+
+    const addStep = [...form.querySelectorAll('[data-recipe-rows] button')].find((b) => /add/i.test(b.textContent));
+
+    addStep.click();
+
+    addStep.click();
+
+    [...form.querySelectorAll('textarea[name="step:"]')].forEach((t, i) => { t.value = ['A first', 'B second', 'C third'][i]; });
+
+    document.querySelectorAll('[data-drag]')[2].scrollIntoView({ block: 'center' });
+
+  })()`);
+
+  const centre = async (i) => JSON.parse(await ev(`JSON.stringify((() => { const b = document.querySelectorAll('[data-drag]')[${i}].getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; })())`));
+
+  const [fx, fy] = await centre(2);
+
+  const [, ty] = await centre(0);
+
+  const mouse = (type, x, y) => send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
+
+  await mouse('mousePressed', fx, fy);
+
+  for (let step = 1; step <= 8; step++) await mouse('mouseMoved', fx, fy + ((ty - 10 - fy) * step) / 8);
+
+  await mouse('mouseReleased', fx, ty - 10);
+
+  const order = JSON.parse(await ev(`JSON.stringify([...document.querySelectorAll('textarea[name="step:"]')].map((t) => t.value))`));
+
+  check('Dragging the third step handle to the top reorders the steps', order.join('|') === 'C third|A first|B second', JSON.stringify(order));
+
+  await click('form[action="/api/recipes"] button.btn-primary');
+
+  await waitFor('location.pathname.startsWith("/recipe/saved/cafe-creme-toast")');
+
+  const savedPage = await (await worker.fetch('/recipe/saved/cafe-creme-toast/')).text();
+
+  check('Saving makes the id from the name and keeps the dragged step order', savedPage.includes('Café Crème Toast') && savedPage.indexOf('C third') > 0 && savedPage.indexOf('C third') < savedPage.indexOf('A first'), String(savedPage.length));
+
+
+  const listed = async () => (await (await worker.fetch('/api/recipes')).json()).map((recipe) => recipe.id);
+  for (const [id, label] of [
+    [salad, 'Delete on the edit page removes a saved-only recipe'],
+    [chicken, 'Delete on the edit page removes a bundled recipe'],
+  ]) {
+    await goto(`/recipe/edit/${id}/`, exists('#delete-recipe'));
+    await ev('window.confirm = () => true');
+    await click('#delete-recipe');
+    await waitFor('location.pathname === "/" && document.readyState === "complete"');
+    const page = await worker.fetch(`/recipe/${id}/`);
+    check(label, !(await listed()).includes(id) && page.status === 404, `${page.status} ${JSON.stringify(await listed())}`);
+  }
+  await goto('/week/?week=2026-10-29', exists(add(0)));
+  check('Week still opens after its planned dinners were deleted', !(await ev(exists(option(chicken)))));
 } catch (error) {
   if (!h) throw error;
   h.check('The saved Recipe, Favorites, and Week journey completes', false, error.stack);

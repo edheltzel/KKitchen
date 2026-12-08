@@ -73,8 +73,8 @@ test('the page reuses the rating buttons, the Ed/Kristina picker, the plan butto
     assert.match(html, new RegExp(`<article[^>]*data-id="${r.id}"`));
     assert.match(html, /data-me="ed"[^>]*>I'm Ed</);
     assert.match(html, /data-me="kristina"[^>]*>I'm Kristina</);
-    assert.match(html, /data-rating="loved"[^>]*>Loved it</);
-    assert.match(html, /data-rating="not-for-us"[^>]*>Not for us</);
+    assert.match(html, /data-rating="loved"[^>]*aria-label="Loved it"/);
+    assert.match(html, /data-rating="not-for-us"[^>]*aria-label="Not for us"/);
     assert.match(html, /data-role="plan"/);
     assert.match(html, /id="plan-sheet"/);
     for (const id of ['ratings-unavailable', 'ratings-retry', 'week-unavailable', 'week-retry', 'ticks-unavailable', 'ticks-retry', 'undo-bar', 'undo-text', 'undo-button', 'plan-live']) {

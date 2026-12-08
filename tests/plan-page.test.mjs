@@ -8,7 +8,7 @@ const cards = [...home.matchAll(/<article[^>]*data-example[\s\S]*?<\/article>/g)
 test('every recipe card has a Plan button and an empty plan-status line, in the card body', () => {
   assert.equal(cards.length, 6);
   for (const card of cards) {
-    assert.match(card, /<button[^>]*type="button"[^>]*data-role="plan"[^>]*>\s*Plan\s*<\/button>/);
+    assert.match(card, /<button[^>]*type="button"[^>]*data-role="plan"[^>]*>[\s\S]*?Plan\s*<\/button>/);
     assert.match(card, /<button[^>]*data-role="plan"[^>]*aria-label="Plan Example recipe: [^"]+ for a day"/);
     assert.match(card, /<p[^>]*data-role="plan-status"[^>]*hidden/);
   }

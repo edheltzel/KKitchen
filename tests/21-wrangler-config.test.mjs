@@ -12,7 +12,9 @@ test('wrangler.jsonc is the Worker: server entry, the D1 and R2 bindings, and no
   assert.equal(c.main, '@astrojs/cloudflare/entrypoints/server');
   assert.deepEqual(c.d1_databases.map((d) => d.binding), ['DB']);
   assert.deepEqual(c.r2_buckets.map((b) => b.binding), ['RECIPES']);
-  assert.deepEqual(Object.keys(c.vars), ['KK_DATA']);
+  assert.deepEqual(Object.keys(c.vars), ['KK_DATA', 'ACCESS_TEAM', 'ACCESS_AUD']);
+  assert.equal(c.vars.ACCESS_TEAM, 'rdmcrew.cloudflareaccess.com');
+  assert.match(c.vars.ACCESS_AUD, /^[0-9a-f]{64}$/);
   const forbidden = ['kv_namespaces', 'durable_objects', 'migrations', 'services', 'queues', 'vectorize', 'ai', 'hyperdrive', 'analytics_engine_datasets', 'routes', 'route', 'custom_domain', 'account_id', 'triggers', 'env', 'workers_dev_domain'];
   for (const key of forbidden) assert.ok(!(key in c), `no ${key}`);
 });

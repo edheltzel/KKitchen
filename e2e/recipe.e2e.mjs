@@ -67,10 +67,10 @@ try {
   check('the photo strip is about 140px tall on the phone and as wide as the page', lay.heroH >= 132 && lay.heroH <= 148 && lay.heroW > 340, JSON.stringify([lay.heroH, lay.heroW]));
   check('the recipe shows the same three 44px rating choices as the list, without clipped labels',
     hasRatingChoices(recipeRatings) && ratingButtonsFit(recipeRatings), JSON.stringify(recipeRatings));
-  check('the rating buttons sit on one row with Plan below them', recipeRatings.length > 0 &&
-    recipeRatings.every(({ top, height }) => top - ratingTop < 2 && top + height <= lay.plan.top), JSON.stringify({ recipeRatings, plan: lay.plan }));
-  check('Plan is at least 44px tall and each action is about a third of the width (95 to 130px)',
-    lay.plan.height >= 43.5 && [...recipeRatings, lay.plan].every(({ width }) => width >= 95 && width <= 130), JSON.stringify({ recipeRatings, plan: lay.plan }));
+  check('the rating buttons and Plan sit on one row', recipeRatings.length > 0 &&
+    recipeRatings.every(({ top }) => Math.abs(top - lay.plan.top) < 2), JSON.stringify({ recipeRatings, plan: lay.plan }));
+  check('Plan is at least 44px tall and each action is about a quarter of the width (70 to 100px)',
+    lay.plan.height >= 43.5 && [...recipeRatings, lay.plan].every(({ width }) => width >= 70 && width <= 100), JSON.stringify({ recipeRatings, plan: lay.plan }));
   check('Plan is in the outline style (clear fill, border)', lay.planBg === 'rgba(0, 0, 0, 0)' && parseFloat(lay.planBorder) >= 1, JSON.stringify([lay.planBg, lay.planBorder]));
   check('Start cooking is a big tomato button right under the title block, before the rating row (44px or more, full width)', lay.start.h >= 44 && lay.start.w > 340 && lay.start.top >= lay.titleBottom && lay.start.bottom <= ratingTop && lay.startBg === 'rgb(184, 66, 31)', JSON.stringify([lay.start, lay.startBg]));
   check('the ratings and Plan come after the title block and before the ingredients', ratingTop > lay.titleBottom && lay.plan.top + lay.plan.height <= lay.firstTop);
@@ -98,7 +98,7 @@ try {
   await click('#reset-ticks');
   await sleep(150);
   check('Reset checks unticks everything straight away, with no confirm dialog', (await ticked()).length === 0 && !(await ev("document.querySelector('dialog[open]')")));
-  check('the shared Undo bar says "Checks cleared" and replaces the tab bar', (await visible('#undo-bar')) && (await text('#undo-text')) === 'Checks cleared' && !(await visible('nav[aria-label="Main"]')));
+  check('the shared Undo bar says "Checks cleared" and the tab bar stays', (await visible('#undo-bar')) && (await text('#undo-text')) === 'Checks cleared' && (await visible('nav[aria-label="Main"]')));
   check('Undo is at least 44px tall', (await rect('#undo-button')).h >= 44);
   await reload();
   check('the reset is saved: after a reload nothing is ticked', (await ticked()).length === 0 && (await ticksSaved()).ticks['example-1'] === undefined);
@@ -167,7 +167,7 @@ try {
   check('Plan opens the same day picker, titled for this recipe', (await ev("document.querySelector('#plan-sheet').open")) && (await text('#plan-title')) === 'Plan Example recipe: Weeknight Pasta', await text('#plan-title'));
   await click('#plan-sheet button[data-slot="1"]');
   await sleep(200);
-  const week = JSON.parse(await ev("localStorage.getItem('kk:week')"));
+  const week = JSON.parse(await ev("localStorage.getItem('kk:week-plan')"));
   check('picking Tuesday saves it and the page says where it is', week.entries['2026-10-27'].recipeId === 'example-1' && (await text('[data-role="plan-status"]')) === 'On Tue', await text('[data-role="plan-status"]'));
   await goto('/week/');
   check('the Week page shows the same plan', (await text('#week-list li[data-day="2026-10-27"] [data-role="name"]')) === 'Weeknight Pasta');

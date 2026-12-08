@@ -9,6 +9,8 @@ declare namespace Cloudflare {
   interface Env {
     RECIPES: R2Bucket;
     DB: D1Database;
+      ACCESS_TEAM: string;
+    ACCESS_AUD: string;
   }
 }
 
