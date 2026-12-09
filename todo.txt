@@ -24,4 +24,19 @@ x 2026-12-06 2026-12-06 Card plans and the Week page share one plan key +kriskit
 x 2026-12-06 2026-12-06 Week columns keep a dinner name readable at desktop width +kriskitchen
 x 2026-12-06 2026-12-06 Back from the import offer leaves it, and a search keeps 2000 characters +kriskitchen
 x 2026-12-07 2026-12-07 The 30 min filter keeps a recipe of exactly 30 minutes; the failing test was run without KK_DATA=fixture +kriskitchen
-2026-12-08 Commit the Access rollback, recipe delete and test updates (deployed 2026-12-08, uncommitted) +kriskitchen
+x 2026-12-08 2026-12-08 Commit the Access rollback, recipe delete and test updates (deployed 2026-12-08, uncommitted) +kriskitchen pr:https://github.com/edheltzel/KKitchen/pull/17
+2026-12-08 Commit and open the PR for feat/daisyui-ui (new UI, all pages) when Ed asks +kriskitchen note:/Users/ed/Developer/KrisKitchen/docs/plans/2026-12-08-new-ui.md
+x 2026-12-08 2026-12-08 New UI: Recipe page on daisyUI components +kriskitchen note:/Users/ed/Developer/KrisKitchen/docs/plans/2026-12-08-new-ui.md
+x 2026-12-08 2026-12-08 New UI: Recipe editor on daisyUI components +kriskitchen note:/Users/ed/Developer/KrisKitchen/docs/plans/2026-12-08-new-ui.md
+x 2026-12-08 2026-12-08 New UI: Week page on daisyUI (Undo bar as alert, Earlier link 44px) +kriskitchen note:/Users/ed/Developer/KrisKitchen/docs/plans/2026-12-08-new-ui.md
+x 2026-12-08 2026-12-08 New UI: Favorites page on daisyUI (tabs tabs-box) +kriskitchen note:/Users/ed/Developer/KrisKitchen/docs/plans/2026-12-08-new-ui.md
+x 2026-12-08 2026-12-08 New UI: Cook mode on daisyUI components +kriskitchen note:/Users/ed/Developer/KrisKitchen/docs/plans/2026-12-08-new-ui.md
+x 2026-12-08 2026-12-08 Built CSS is 101.7 KB of the 102,400 byte cap; decide: raise the cap or a daisyUI exclude list, before the next page @waiting on Ed +kriskitchen note:/Users/ed/Developer/KrisKitchen/docs/plans/2026-12-08-new-ui.md
+2026-12-08 The Tonight dock item: open the recipe page or go straight to cook mode @waiting on Ed +kriskitchen note:/Users/ed/Developer/KrisKitchen/docs/plans/2026-12-08-new-ui.md
+x 2026-12-08 2026-12-08 iPhone haptics (K2): decided Android only; navigator.vibrate feature-detected, no iOS switch-overlay, iPhone gets the visual press. Ed can ask for the iOS workaround later +kriskitchen
+x 2026-12-08 2026-12-08 Haptics on rate, Undo, Week add/remove, save, delete (K1) +kriskitchen report:docs/plans/2026-12-08-usability-audit.md
+x 2026-12-08 2026-12-08 Undo bar: keep focus, pause timer on focus/hover, always-on live region, enter/exit motion (U1 U2 U3 M1) +kriskitchen report:docs/plans/2026-12-08-usability-audit.md
+x 2026-12-08 2026-12-08 Week: adding a dinner offers Undo and names the recipe (W1 W2) +kriskitchen report:docs/plans/2026-12-08-new-ui.md
+x 2026-12-08 2026-12-08 Hover and pressed states on every control (H1 P1) report:docs/plans/2026-12-08-usability-audit.md +kriskitchen @picasso
+x 2026-12-08 2026-12-08 Cook: pin Back/Next on screen, add h1 (C2 C1) +kriskitchen @picasso report:docs/plans/2026-12-08-usability-audit.md
+x 2026-12-08 2026-12-08 Editor: in-app delete confirm as a daisyUI modal (E3) +kriskitchen report:docs/plans/2026-12-08-usability-audit.md
