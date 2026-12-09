@@ -12,7 +12,7 @@ const label = kind === 'ingredient' ? 'Ingredient' : 'Step';
     {rows.map((row, index) => (
       <li>
         <div class="flex items-start gap-1">
-          <button type="button" data-drag class="btn btn-ghost btn-square size-11 shrink-0" aria-label={`Drag to reorder ${kind}`} title="Drag to reorder" hidden>
+          <button type="button" data-drag tabindex="-1" class="btn btn-ghost btn-square size-11 shrink-0" aria-label={`Drag to reorder ${kind}`} title="Drag to reorder" hidden>
             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><circle cx="5.5" cy="3.5" r="1.25" /><circle cx="10.5" cy="3.5" r="1.25" /><circle cx="5.5" cy="8" r="1.25" /><circle cx="10.5" cy="8" r="1.25" /><circle cx="5.5" cy="12.5" r="1.25" /><circle cx="10.5" cy="12.5" r="1.25" /></svg>
           </button>
           <textarea name={`${prefix}${row.key}`} aria-label={`${label} ${index + 1}`} rows={kind === 'ingredient' ? 2 : 3} class="textarea textarea-bordered min-h-11 min-w-0 flex-1 field-sizing-content">{row.text}</textarea>
@@ -27,6 +27,7 @@ const label = kind === 'ingredient' ? 'Ingredient' : 'Step';
     ))}
   </ol>
   <button type="button" data-add class="btn btn-outline mt-2 min-h-11" hidden>Add {kind}</button>
+  <p data-live class="sr-only" aria-live="polite"></p>
 </div>
 
 <script>
@@ -34,9 +35,15 @@ const label = kind === 'ingredient' ? 'Ingredient' : 'Step';
     const list = container.querySelector('ol');
     const add = container.querySelector<HTMLButtonElement>('[data-add]');
     const first = list?.querySelector('li');
+    const live = container.querySelector<HTMLElement>('[data-live]');
     if (!list || !add || !first || !container.dataset.prefix) continue;
     const { prefix, label } = container.dataset;
     add.hidden = false;
+
+    function announce(row: Element) {
+      const rows = Array.from(container.querySelectorAll('li'));
+      if (live) live.textContent = `${label} moved to ${rows.indexOf(row as HTMLLIElement) + 1} of ${rows.length}`;
+    }
 
     function updateRows() {
       const rows = Array.from(container.querySelectorAll('li'));
@@ -95,6 +102,7 @@ const label = kind === 'ingredient' ? 'Ingredient' : 'Step';
       };
       const end = () => {
         delete row.dataset.dragging;
+        announce(row);
         document.removeEventListener('pointermove', move);
         document.removeEventListener('pointerup', end);
         document.removeEventListener('pointercancel', end);
@@ -111,6 +119,7 @@ const label = kind === 'ingredient' ? 'Ingredient' : 'Step';
       if (button.dataset.move === 'up') row.previousElementSibling?.before(row);
       if (button.dataset.move === 'down') row.nextElementSibling?.after(row);
       updateRows();
+      announce(row);
       (button.disabled ? row.querySelector('textarea') : button)?.focus();
     });
   }

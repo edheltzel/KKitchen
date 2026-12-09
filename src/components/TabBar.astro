@@ -10,61 +10,87 @@ const tabs = [
   { id: 'week', label: 'Week', href: '/week/' },
   { id: 'add', label: 'Add', href: '/recipe/new/' },
   { id: 'favorites', label: 'Favorites', href: '/favorites/' },
+  { id: 'tonight', label: 'Tonight', href: '/week/' },
 ] as const;
+
+const item = 'group active:bg-base-200 aria-[current=page]:text-kk-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary';
 
 export const prerender = true;
 ---
 
-<nav class="dock kk-dock" aria-label="Main">
+<nav class="dock dock-lg static border-base-300 bg-base-100" aria-label="Main">
   {
     tabs.map((tab) => (
       <a
         href={tab.href}
         data-tab={tab.id}
-        class:list={[tab.id === active && 'dock-active']}
+        class:list={[tab.id === 'add' ? 'group overflow-visible text-kk-accent focus-visible:outline-none active:opacity-80' : item, tab.id === active && 'dock-active']}
         aria-current={tab.id === active ? 'page' : undefined}
       >
-        <span class="kk-pill">
-          {tab.id === 'recipes' && (
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-              <path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v14H6.5A1.5 1.5 0 0 0 5 18.5v-14Z" />
-              <path d="M5 18.5A1.5 1.5 0 0 0 6.5 20H19M9 7.5h6" />
-            </svg>
-          )}
-          {tab.id === 'week' && (
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-              <rect x="3.5" y="5" width="17" height="15" rx="3" />
-              <path d="M8 3v4M16 3v4M3.5 10h17" />
-            </svg>
-          )}
-          {tab.id === 'add' && (
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+        {tab.id === 'add' ? (
+          <span class="-mt-7 grid size-16 place-items-center rounded-full bg-primary text-primary-content shadow-lg ring-[6px] ring-base-100 group-hover:brightness-110 group-focus-visible:outline-2 group-focus-visible:outline-offset-[6px] group-focus-visible:outline-primary">
+            <svg viewBox="0 0 24 24" class="size-8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
               <path d="M12 5v14M5 12h14" />
             </svg>
-          )}
-          {tab.id === 'favorites' && (
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-              <path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.9L12 3.5Z" />
-            </svg>
-          )}
-        </span>
-        <span class="dock-label">{tab.label}</span>
+          </span>
+        ) : (
+          <svg viewBox="0 0 24 24" class="size-6 group-aria-[current=page]:fill-current/15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            {tab.id === 'recipes' && (
+              <>
+                <path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v14H6.5A1.5 1.5 0 0 0 5 18.5v-14Z" />
+                <path d="M5 18.5A1.5 1.5 0 0 0 6.5 20H19M9 7.5h6" />
+              </>
+            )}
+            {tab.id === 'week' && (
+              <>
+                <rect x="3.5" y="5" width="17" height="15" rx="3" />
+                <path d="M8 3v4M16 3v4M3.5 10h17" />
+              </>
+            )}
+            {tab.id === 'favorites' && <path d="M12 20s-7-4.4-7-9a4 4 0 0 1 7-2 4 4 0 0 1 7 2c0 4.6-7 9-7 9Z" />}
+            {tab.id === 'tonight' && (
+              <>
+                <path d="M2 12h20" />
+                <path d="M20 12v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8" />
+                <path d="m4 8 16-4" />
+                <path d="m8.86 6.78-.45-1.81a2 2 0 0 1 1.45-2.43l1.94-.48a2 2 0 0 1 2.43 1.46l.45 1.8" />
+              </>
+            )}
+          </svg>
+        )}
+        <span class="dock-label text-xs font-bold">{tab.label}</span>
       </a>
     ))
   }
 </nav>
 
 <script>
-  // The Recipes tab goes back to the last search, filters and scroll. Without JS it is just "/".
   import { createSession } from '../scripts/browse-state';
   import { pageSession } from '../scripts/phone-storage';
+  import { createWeekClient } from '../scripts/week-shared-client';
+  import { recipeHref } from '../lib/recipe-links';
 
   const link = document.querySelector<HTMLAnchorElement>('nav[aria-label="Main"] a[data-tab="recipes"]');
-    if (link) {
+  if (link) {
     const session = createSession(pageSession());
-      const sync = () => link.setAttribute('href', session.recipesHref());
+    const sync = () => link.setAttribute('href', session.recipesHref());
     sync();
     link.addEventListener('click', sync);
-      addEventListener('pageshow', sync);
-    }
+    addEventListener('pageshow', sync);
+  }
+
+  const tonight = document.querySelector<HTMLAnchorElement>('nav[aria-label="Main"] a[data-tab="tonight"]');
+  if (tonight) {
+    const now = new Date();
+    const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    createWeekClient()
+      .get(day, 'dinner')
+      .then((slot) => {
+        const id = slot.recipes?.[0];
+        if (!id) return;
+        tonight.setAttribute('href', recipeHref(id));
+        tonight.setAttribute('aria-label', "Tonight's dinner");
+      })
+      .catch(() => undefined);
+  }
 </script>

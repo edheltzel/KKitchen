@@ -128,7 +128,7 @@ try {
   await ev('window.scrollTo(0, 0)');
   await sleep(100);
   check('(setup) nobody picked: the Ed / Kristina row is not showing yet', !(await visible('#me-inline')));
-  await click('.kk-rate-btn[data-rating="loved"]');
+  await click('[data-rating="loved"]');
   await sleep(250);
   const inline = await ev(`(() => {
     const picker = document.querySelector('#me-inline').getBoundingClientRect();
@@ -141,21 +141,21 @@ try {
   check('the in-place picker names both people and its buttons are 44px tall', (await ev("[...document.querySelectorAll('#me-inline button[data-me]')].map((b) => b.textContent.trim()).join('|')")) === "I'm Ed|I'm Kristina" && (await ev("[...document.querySelectorAll('#me-inline button[data-me]')].every((b) => b.getBoundingClientRect().height >= 44)")));
   await click('#me-inline [data-me="ed"]');
   check('picking Ed closes the in-place row and saves nothing yet (tap the rating again)', !(await visible('#me-inline')) && (await ev("localStorage.getItem('kk:ratings')")) === null && (await ev('scrollY')) <= 40);
-  await click('.kk-rate-btn[data-rating="loved"]');
+  await click('[data-rating="loved"]');
   check('the second tap rates as Ed', (await text('p[data-person="ed"]')) === 'Ed: Loved it');
   await ev("localStorage.clear()");
   await reload();
   await click('[data-me="ed"]');
-  await click('.kk-rate-btn[data-rating="loved"]');
-  check('Ed rates Loved it: status line and pressed button', (await text('p[data-person="ed"]')) === 'Ed: Loved it' && (await ev("document.querySelector('.kk-rate-btn[data-rating=\"loved\"]').getAttribute('aria-pressed')")) === 'true');
+  await click('[data-rating="loved"]');
+  check('Ed rates Loved it: status line and pressed button', (await text('p[data-person="ed"]')) === 'Ed: Loved it' && (await ev("document.querySelector('[data-rating=\"loved\"]').getAttribute('aria-pressed')")) === 'true');
   check('no Family favorite with one person', !(await visible('[data-role="family-badge"]')));
   await click('[data-me="kristina"]');
-  await click('.kk-rate-btn[data-rating="loved"]');
+  await click('[data-rating="loved"]');
   check('both loved: derived Family favorite badge', await visible('[data-role="family-badge"]'));
   await goto('/');
   check('the list shows the same ratings and badge', (await visible('#recipe-grid [data-id="example-1"] [data-role="family-badge"]')) && (await text('#recipe-grid [data-id="example-1"] [data-person="kristina"]')) === 'Kristina: Loved it');
   await goto('/recipe/example-1/');
-  await click('.kk-rate-btn[data-rating="loved"]'); // Kristina takes it back: the badge goes and Undo is offered on the shared bar
+  await click('[data-rating="loved"]'); // Kristina takes it back: the badge goes and Undo is offered on the shared bar
   await sleep(150);
   check('removing a Family favorite offers the same Undo bar', (await text('#undo-text')) === 'Family favorite removed' && (await visible('#undo-bar')));
   await click('#undo-button');

@@ -43,13 +43,13 @@ try {
   check('Recipes: no Family favorite badge from a rating for a recipe that is gone', favBadges === 0, String(favBadges));
   await click('#filters-open, [data-open-filters], button[aria-controls="filter-tray"]').catch(() => {});
   await sleep(300);
-  await ev(`document.querySelector('.kk-chip[data-group="who"][data-value="favorite"]').click()`);
+  await ev(`document.querySelector('[data-group="who"][data-value="favorite"]').click()`);
   await sleep(300);
   const fav = await text('#recipe-count');
   console.log('PROBE Family favorites filter count:', fav);
   check('Recipes: the Family favorites filter finds nothing (the only both-loved id is gone)', /^0 recipes|No recipe/i.test(fav ?? '') || (await visible('#empty')), fav);
-  await ev(`document.querySelector('.kk-chip[data-group="who"][data-value="favorite"]').click()`);
-  await ev(`document.querySelector('.kk-chip[data-group="who"][data-value="ed"]').click()`);
+  await ev(`document.querySelector('[data-group="who"][data-value="favorite"]').click()`);
+  await ev(`document.querySelector('[data-group="who"][data-value="ed"]').click()`);
   await sleep(300);
   const ed = await text('#recipe-count');
   console.log('PROBE Ed loved it count:', ed);

@@ -17,6 +17,7 @@ import {
   type Searchable,
 } from './browse-state';
 import { pageSession, phoneStorage } from './phone-storage';
+import { pausedChipClass, removableChipClass } from '../lib/ui';
 import { localCopy } from './import-local';
 import { mountRatings, resolveSignedInPerson } from './ratings-ui';
 import { mountUndoSlot } from './undo-mount';
@@ -101,8 +102,7 @@ function render(): void {
       for (const { group, value } of wanted) {
         const chip = document.createElement('button');
         chip.type = 'button';
-        chip.className = 'kk-chip kk-chip-on';
-        chip.append(document.createTextNode(''));
+          chip.append(document.createTextNode(''));
         chip.dataset.group = group;
         chip.dataset.value = value;
         chip.insertAdjacentHTML(
@@ -115,7 +115,7 @@ function render(): void {
     for (const chip of chipsRow.querySelectorAll<HTMLButtonElement>('button')) {
       const label = labels.get(`${chip.dataset.group}:${chip.dataset.value}`) ?? chip.dataset.value!;
       const paused = chip.dataset.group === 'who' && ratingsPaused;
-      chip.classList.toggle('kk-chip-paused', paused);
+      chip.className = paused ? pausedChipClass : removableChipClass;
       if (paused) chip.dataset.paused = 'true';
       else delete chip.dataset.paused;
       chip.setAttribute('aria-label', paused ? `Remove filter: ${label} (paused until ratings load)` : `Remove filter: ${label}`);

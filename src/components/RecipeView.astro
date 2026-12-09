@@ -8,6 +8,7 @@ import PlanBlock from '../components/PlanBlock.astro';
 import PlanSheet from '../components/PlanSheet.astro';
 import UndoBar from '../components/UndoBar.astro';
 import { jsonForScript } from '../scripts/json-script';
+import { backClass, tickBoxClass, tickRowClass } from '../lib/ui';
 import { confirmedTags, exampleTitle, isFixture, recipeMeta, type ExampleRecipe } from '../data/examples';
 
 interface Props { recipe: ExampleRecipe; catalog: { id: string; name: string }[] }
@@ -16,7 +17,7 @@ const title = exampleTitle(recipe);
 const tags = confirmedTags(recipe);
 ---
 <Base title={`${title} · Kris's Kitchen`} active="recipes" wide>
-  <a id="back" href="/" class="kk-back">
+  <a id="back" href="/" class={backClass}>
     <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 5-7 7 7 7" /></svg>
     Recipes
   </a>
@@ -27,8 +28,8 @@ const tags = confirmedTags(recipe);
           <span class="kk-tile-letter">{recipe.name.charAt(0)}</span>
           {recipe.photo && <img src={`/${recipe.photo}`} alt="" decoding="async" class="kk-tile-photo" />}
         </div>
-        <span data-role="family-badge" hidden class="kk-fav-badge">★ Family favorite</span>
-        {isFixture && <span class="badge absolute right-2 top-2 border-0 bg-base-content font-bold text-base-100">Example</span>}
+        <span data-role="family-badge" hidden class="badge badge-primary absolute bottom-2 left-2 font-bold">★ Family favorite</span>
+        {isFixture && <span class="badge badge-neutral absolute right-2 top-2 font-bold">Example</span>}
       </div>
       <div class="mt-3 md:mt-0">
         <h1 class="text-3xl font-extrabold leading-tight tracking-tight">{title}</h1>
@@ -36,10 +37,10 @@ const tags = confirmedTags(recipe);
         {recipe.glutenFreePerSource && <p data-role="recipe-label" class="mt-1 text-[13px] text-kk-muted">Gluten-free per the original recipe</p>}
         {tags.length > 0 && (
           <ul class="mt-2 flex flex-wrap gap-2" aria-label="Tags">
-            {tags.map((tag) => <li class="kk-tag">{tag}</li>)}
+            {tags.map((tag) => <li class="kk-tag badge badge-outline border-base-300 bg-kk-card font-bold">{tag}</li>)}
           </ul>
         )}
-        <a id="start-cooking" href={Astro.url.pathname.includes('/saved/') ? `/cook/saved/${recipe.id}/` : `/cook/${recipe.id}/`} class="btn btn-primary kk-start-cooking">Start cooking <span aria-hidden="true">→</span></a>
+        <a id="start-cooking" href={Astro.url.pathname.includes('/saved/') ? `/cook/saved/${recipe.id}/` : `/cook/${recipe.id}/`} class="btn btn-primary btn-lg btn-block mt-3 rounded-full text-lg font-extrabold">Start cooking <span aria-hidden="true">→</span></a>
         <div class="kk-actions" role="group" aria-label={`Rate or plan ${title}`}>
           <RatingBlock title={title} part="buttons" />
           <PlanBlock title={title} part="button" />
@@ -53,7 +54,7 @@ const tags = confirmedTags(recipe);
       <section aria-labelledby="ingredients-title">
         <div class="flex items-center justify-between gap-3">
           <h2 id="ingredients-title" class="text-xl font-extrabold">Ingredients</h2>
-          <button type="button" id="reset-ticks" class="kk-reset">Reset checks</button>
+          <button type="button" id="reset-ticks" class="btn btn-outline btn-primary rounded-full">Reset checks</button>
         </div>
         {recipe.groups.map((group) => (
           <div class="mt-2">
@@ -61,8 +62,8 @@ const tags = confirmedTags(recipe);
             <ul class="kk-ticks" aria-label={group.title ?? 'Ingredients'}>
               {group.items.map((item) => (
                 <li>
-                  <label class="kk-tick">
-                    <input type="checkbox" class="kk-tick-box" data-item={item.id} />
+                  <label class={tickRowClass}>
+                    <input type="checkbox" class={tickBoxClass} data-item={item.id} />
                     <span>{item.text}</span>
                   </label>
                 </li>

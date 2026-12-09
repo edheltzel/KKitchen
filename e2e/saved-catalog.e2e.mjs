@@ -162,8 +162,9 @@ try {
     [chicken, 'Delete on the edit page removes a bundled recipe'],
   ]) {
     await goto(`/recipe/edit/${id}/`, exists('#delete-recipe'));
-    await ev('window.confirm = () => true');
     await click('#delete-recipe');
+    await waitFor("document.querySelector('#delete-sheet').open");
+    await click('#delete-confirm');
     await waitFor('location.pathname === "/" && document.readyState === "complete"');
     const page = await worker.fetch(`/recipe/${id}/`);
     check(label, !(await listed()).includes(id) && page.status === 404, `${page.status} ${JSON.stringify(await listed())}`);

@@ -81,7 +81,7 @@ test('tray offers only meal, time and confirmed diet options, each target >= 44p
   assert.deepEqual(by('source'), ['stated']);
   for (const c of chips) {
     assert.match(c[0], /aria-pressed="false"/);
-    assert.match(c[0], /class="kk-chip"/);
+    assert.match(c[0], /class="btn btn-soft btn-primary rounded-full"/);
   }
   assert.ok(!/gluten/i.test(home.split('>Gluten-free per source<').join('')), 'the one chip is the only gluten wording on the fixture home page');
 });
@@ -89,7 +89,7 @@ test('tray offers only meal, time and confirmed diet options, each target >= 44p
 test('the per-source chip: one chip, careful wording, same classes as the other chips, never a bare Gluten-free', () => {
   const chip = tray.match(/<button[^>]*data-group="source"[^>]*>[^<]*<\/button>/g) ?? [];
   assert.equal(chip.length, 1);
-  assert.match(chip[0], /^<button type="button" class="kk-chip" aria-pressed="false" data-group="source" data-value="stated">Gluten-free per source<\/button>$/);
+  assert.match(chip[0], /^<button type="button" class="btn btn-soft btn-primary rounded-full" aria-pressed="false" data-group="source" data-value="stated">Gluten-free per source<\/button>$/);
   assert.ok(!home.includes('>Gluten-free<') && !/"Gluten-free"/i.test(home), 'no bare Gluten-free');
   assert.ok(!/aria-label="[^"]*gluten/i.test(home), 'no gluten wording in any aria-label (the pressed/remove labels are built from the chip text)');
   assert.match(tray, /<legend[^>]*>From the source<\/legend>/);

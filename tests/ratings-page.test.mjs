@@ -18,7 +18,7 @@ test('every card has its id and a compact rating row: Loved it, It was fine and 
     for (const b of buttons) {
       assert.match(b[0], /aria-pressed="false"/);
       assert.match(b[0], /type="button"/);
-      assert.match(b[0], /class="kk-rate-btn"/);
+      assert.match(b[0], /class="btn btn-soft group btn-(primary|accent|secondary) join-item min-w-0 flex-1 shrink px-0"/);
     }
     assert.match(a, /data-person="ed"[^>]*>Ed: not rated yet</);
     assert.match(a, /data-person="kristina"[^>]*>Kristina: not rated yet</);
@@ -34,7 +34,7 @@ test('"I\'m Ed / I\'m Kristina" picker: two toggles, exact labels, nothing chose
   assert.deepEqual(picks.map((p) => [p[1], p[2].trim()]), [['ed', "I'm Ed"], ['kristina', "I'm Kristina"]]);
   for (const p of picks) {
     assert.match(p[0], /aria-pressed="false"/);
-    assert.match(p[0], /class="kk-chip"/);
+    assert.match(p[0], /class="btn btn-soft btn-primary rounded-full"/);
   }
   assert.match(home, /id="me-hint"[^>]*>[^<]*who you are/);
   assert.match(home, /<fieldset[^>]*id="me-picker"/, 'a tap with nobody picked scrolls to this');
@@ -47,7 +47,8 @@ test('"Ratings unavailable" banner with Retry sits above the search bar and star
 
 test('Undo bar takes the tab bar\'s place: right where the nav is, role=status, hidden to start, Undo button', () => {
   const bar = stack.match(/<div[^>]*id="undo-bar"[\s\S]*?<\/div>/)?.[0] ?? '';
-  assert.match(bar, /role="status"/);
+  assert.ok(!/role=/.test(bar), 'the bar itself is quiet; #undo-live speaks for it');
+  assert.match(stack, /<p id="undo-live" class="sr-only" role="status"><\/p>/);
   assert.match(bar, /\bhidden\b/);
   assert.match(bar, /class="[^"]*\bkk-undo-bar\b/);
   assert.ok(!/kk-notice/.test(bar), 'it is a bar, not a floating notice');
@@ -68,7 +69,7 @@ test('tray has a "Who liked it" group: Family favorites, Ed loved it, Kristina l
   ]);
   for (const c of chips) {
     assert.match(c[0], /aria-pressed="false"/);
-    assert.match(c[0], /class="kk-chip"/);
+    assert.match(c[0], /class="btn btn-soft btn-primary rounded-full"/);
   }
   assert.match(tray, /Who liked it/);
   assert.match(tray, /id="who-note"[^>]*>[^<]*any of them/);

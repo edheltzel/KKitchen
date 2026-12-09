@@ -9,6 +9,7 @@ import type { WeekPlanStore } from './week-store.ts';
 interface WeekUndo {
   day: string;
   recipeId: string;
+  restore?: readonly { day: string; recipeId: string | null }[];
 }
 
 interface WeekView {
@@ -47,7 +48,7 @@ export function createWeekController({ store, days }: { store: WeekPlanStore; da
     refresh: () => (queue.unavailable ? Promise.resolve() : queue.enqueue(loadOp)),
     retry: () => queue.retry(loadOp),
     /** Plan a dinner: a replace if the day has one, a move if the recipe is already on another day. Waits for Retry while the store is failing. */
-    plan(day: string, recipeId: string): Promise<void> {
+    plan(day: string, recipeId: string, { offerUndo = false }: { offerUndo?: boolean } = {}): Promise<void> {
       // What this tap meant to write, kept for Retry. A move is two writes; if the second failed, the dinner
       // is already on the new day, so re-planning from the saved plan alone would find nothing left to do and
       // never clear the old day. Retry replays the same writes, skipping the ones that already landed.
@@ -69,7 +70,7 @@ export function createWeekController({ store, days }: { store: WeekPlanStore; da
         for (const write of todo) after = await store.set(write.day, write.recipeId);
         data = after;
         note = made;
-        undo = null;
+        undo = offerUndo ? { day, recipeId, restore: writes.map((write) => ({ day: write.day, recipeId: dinnerOn(before, write.day) })) } : null;
       };
       return queue.enqueue({ kind: 'write', run });
     },
@@ -93,7 +94,11 @@ export function createWeekController({ store, days }: { store: WeekPlanStore; da
       if (!offer) return Promise.resolve();
       const run = async () => {
         if (undo !== offer) return; // already used, or another change ended the offer
-        data = await store.set(offer.day, offer.recipeId);
+        if (offer.restore) {
+          let after = await store.load();
+          for (const write of offer.restore) if (dinnerOn(after, write.day) !== write.recipeId) after = await store.set(write.day, write.recipeId);
+          data = after;
+        } else data = await store.set(offer.day, offer.recipeId);
         note = null;
         undo = null;
       };

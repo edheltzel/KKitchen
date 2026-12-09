@@ -38,12 +38,37 @@ function showFavorites(): void {
   empty.hidden = shown > 0;
 }
 
-document.querySelector('#lists')?.addEventListener('click', (event) => {
-  const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-list]');
-  if (!button) return;
-  current = button.dataset.list as ListName;
-  for (const chip of document.querySelectorAll<HTMLButtonElement>('#lists button')) chip.setAttribute('aria-pressed', String(chip === button));
+const tabs = [...document.querySelectorAll<HTMLButtonElement>('#lists [role="tab"]')];
+
+function selectList(tab: HTMLButtonElement): void {
+  current = tab.dataset.list as ListName;
+  for (const other of tabs) {
+    other.setAttribute('aria-selected', String(other === tab));
+    other.tabIndex = other === tab ? 0 : -1;
+  }
+  document.querySelector('#recipe-grid')?.setAttribute('aria-labelledby', tab.id);
   showFavorites();
+}
+
+document.querySelector('#lists')?.addEventListener('click', (event) => {
+  const tab = (event.target as HTMLElement).closest<HTMLButtonElement>('[role="tab"]');
+  if (tab) selectList(tab);
+});
+
+document.querySelector('#lists')?.addEventListener('keydown', (event) => {
+  const keys: Record<string, (i: number) => number> = {
+    ArrowRight: (i) => (i + 1) % tabs.length,
+    ArrowLeft: (i) => (i - 1 + tabs.length) % tabs.length,
+    Home: () => 0,
+    End: () => tabs.length - 1,
+  };
+  const move = keys[(event as KeyboardEvent).key];
+  const from = tabs.indexOf(document.activeElement as HTMLButtonElement);
+  if (!move || from < 0) return;
+  event.preventDefault();
+  const tab = tabs[move(from)];
+  tab.focus();
+  selectList(tab);
 });
 
 controller.subscribe(() => void loadLists());

@@ -44,7 +44,8 @@ test('"Week plan unavailable" banner with Retry sits above the tab bar and start
 
 test('the Undo bar takes the tab bar\'s place, just before the nav, hidden to start', () => {
   const bar = stack.match(/<div[^>]*id="undo-bar"[\s\S]*?<\/div>/)?.[0] ?? '';
-  assert.match(bar, /role="status"/);
+  assert.ok(!/role=/.test(bar), 'the bar itself is quiet; #undo-live speaks for it');
+  assert.match(stack, /<p id="undo-live" class="sr-only" role="status"><\/p>/);
   assert.match(bar, /\bhidden\b/);
   assert.match(bar, /class="[^"]*\bkk-undo-bar\b/);
   assert.match(bar, /id="undo-text"/);
@@ -70,10 +71,5 @@ test('the Remove button is an icon: named for its dish and day, a hidden svg, no
   assert.match(block, /remove\.append\(trashIcon\(\)\)/, 'only the icon goes inside the button');
   assert.ok(!/textContent/.test(block), 'no visible word inside the button');
   assert.match(script, /svg\.setAttribute\('aria-hidden', 'true'\)/);
-  const css = read('src/styles/global.css');
-  const rule = css.match(/^\.kk-week-remove\s*\{[^}]*\}/m)?.[0] ?? '';
-  assert.match(rule, /min-width:\s*2\.75rem/);
-  assert.match(rule, /min-height:\s*2\.75rem/);
-  assert.match(rule, /padding:\s*0;/, 'an icon-only button has no side padding that stretches it into a pill');
-  assert.match(css, /\.kk-week-remove:focus-visible[^{]*\{[^}]*outline:\s*2px solid/, 'a visible focus ring');
+  assert.match(script, /'kk-week-remove btn btn-circle btn-outline btn-primary'/, 'a 44px daisyUI circle with its own hover, pressed and focus states');
 });

@@ -1,6 +1,4 @@
 ---
-// Plan status and the Plan button. plan-ui.ts opens the day picker (PlanSheet.astro) from it.
-// part: "all" is the card. "button" and "status" are the two halves for the recipe page's one row of three actions.
 interface Props {
   title: string;
   part?: 'all' | 'button' | 'status';
@@ -12,20 +10,18 @@ export const prerender = true;
 ---
 
 {part === 'all' ? (
-  <div class="kk-plan">
+  <div class="relative mt-1 flex flex-col gap-1">
     <p data-role="plan-status" hidden class="kk-plan-status"></p>
-    <button type="button" class="kk-plan-btn" data-role="plan" aria-label={`Plan ${title} for a day`}>
-        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" class="kk-rate-icon"><rect x="3.5" y="5" width="17" height="15" rx="3" /><path d="M8 3v4M16 3v4M3.5 10h17" /></svg>
-        Plan
-      </button>
+    <button type="button" class="btn btn-outline btn-primary btn-block" data-role="plan" aria-label={`Plan ${title} for a day`}>
+      <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="15" rx="3" /><path d="M8 3v4M16 3v4M3.5 10h17" /></svg>
+      Plan
+    </button>
   </div>
 ) : part === 'button' ? (
-  <button type="button" class="kk-plan-btn" data-role="plan" aria-label={`Plan ${title} for a day`}>
-    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" class="kk-rate-icon"><rect x="3.5" y="5" width="17" height="15" rx="3" /><path d="M8 3v4M16 3v4M3.5 10h17" /></svg>
+  <button type="button" class="btn btn-outline btn-primary" data-role="plan" aria-label={`Plan ${title} for a day`}>
+    <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="15" rx="3" /><path d="M8 3v4M16 3v4M3.5 10h17" /></svg>
     Plan
   </button>
 ) : (
   <p data-role="plan-status" hidden class="kk-plan-status kk-plan-status-page"></p>
 )}
-
-

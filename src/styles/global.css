@@ -1,7 +1,9 @@
 @import "tailwindcss";
 @plugin "daisyui" {
   themes: false;
+  exclude: alert, diff, filter, hero, indicator, label, link, list, progress, range, rating, stack, status, steps;
 }
+@source not "../../docs";
 
 @plugin "daisyui/theme" {
   name: "kk-light";
@@ -28,7 +30,7 @@
   --color-warning-content: #2B1D10;
   --color-error: #B3261E;
   --color-error-content: #FFFFFF;
-    --kk-card: #FFFFFF;
+  --kk-card: #FFFFFF;
   --kk-tile-from: #F1EADD;
   --kk-tile-to: #E3D8C6;
   --kk-tile-ink: #C9B79C;
@@ -42,7 +44,7 @@
   --radius-field: 0.5rem;
   --radius-box: 0.75rem;
   --size-selector: 0.25rem;
-  --size-field: 0.25rem;
+  --size-field: 0.275rem;
   --border: 1px;
   --depth: 0;
   --noise: 0;
@@ -53,41 +55,41 @@
   default: false;
   prefersdark: true;
   color-scheme: dark;
-  --color-base-100: #1E1713;
-  --color-base-200: #281F19;
-  --color-base-300: #352A22;
-  --color-base-content: #F3E9DD;
-  --color-primary: #F08A57;
+  --color-base-100: #33251B;
+  --color-base-200: #2A1F18;
+  --color-base-300: #221812;
+  --color-base-content: #FAF6EF;
+  --color-primary: #EE8A5C;
   --color-primary-content: #2A1409;
-  --color-secondary: #C9A57C;
-  --color-secondary-content: #231710;
-  --color-accent: #9DBF7E;
-  --color-accent-content: #14200C;
-  --color-neutral: #3A2E26;
-  --color-neutral-content: #F3E9DD;
-  --color-info: #6FB1D1;
+  --color-secondary: #D9B88E;
+  --color-secondary-content: #2A1C12;
+  --color-accent: #B9C68A;
+  --color-accent-content: #1A1F0C;
+  --color-neutral: #FAF6EF;
+  --color-neutral-content: #33251B;
+  --color-info: #8DC3DE;
   --color-info-content: #0C1E28;
-  --color-success: #7FBF79;
+  --color-success: #9CCB8C;
   --color-success-content: #0E200C;
   --color-warning: #F0B84A;
   --color-warning-content: #2B1D10;
-  --color-error: #F27A70;
+  --color-error: #F49184;
   --color-error-content: #2D0C09;
-    --kk-card: #281F19;
-  --kk-tile-from: #352A22;
-  --kk-tile-to: #3B2F26;
-  --kk-tile-ink: #C9A57C;
-  --kk-accent-text: #F08A57;
-  --kk-muted: #A89A8C;
-  --kk-shadow: rgb(0 0 0 / 0.6);
-  --kk-banner: #2A2521;
+  --kk-card: #3E2C20;
+  --kk-tile-from: #4A3627;
+  --kk-tile-to: #55402F;
+  --kk-tile-ink: #D9B88E;
+  --kk-accent-text: #F4A57E;
+  --kk-muted: #CDBBA5;
+  --kk-shadow: rgb(0 0 0 / 0.45);
+  --kk-banner: #221812;
   --kk-banner-text: #FAF6EF;
-  --kk-banner-accent: #F08A57;
+  --kk-banner-accent: #F4A57E;
   --radius-selector: 1rem;
   --radius-field: 0.5rem;
   --radius-box: 0.75rem;
   --size-selector: 0.25rem;
-  --size-field: 0.25rem;
+  --size-field: 0.275rem;
   --border: 1px;
   --depth: 0;
   --noise: 0;
@@ -113,78 +115,10 @@
   --kk-bar-height: calc(4.5rem + env(safe-area-inset-bottom));
 }
 
-/* Bottom tab bar: daisyUI dock restyled so the active tab is a filled pill. */
-.kk-dock {
-  position: static;
-  box-sizing: border-box;
-  height: var(--kk-bar-height);
-  min-height: 0;
-  padding: 0.375rem 0.5rem calc(0.375rem + env(safe-area-inset-bottom));
-  border-top: 1px solid var(--color-base-300);
-  background-color: var(--color-base-100);
-}
-.kk-dock > a {
-  min-height: 3.5rem;
-  height: auto;
-  margin-bottom: 0;
-  gap: 0.125rem;
-  padding: 0.125rem 0;
-  color: var(--kk-muted);
-  -webkit-tap-highlight-color: transparent;
-}
-.kk-dock > a::after {
-  display: none;
-}
-.kk-dock .kk-pill {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 4.5rem;
-  height: 2.25rem;
-  border-radius: 9999px;
-  transition: background-color 0.15s ease-out;
-}
-.kk-dock > a[data-tab='add'] {
-  min-width: 2.75rem;
-}
-.kk-dock > a[data-tab='add'] .kk-pill {
-  width: 2.75rem;
-  height: 2.75rem;
-  background-color: var(--color-primary);
-  color: var(--color-primary-content);
-}
-.kk-dock > a[data-tab='add'] .dock-label {
-  color: var(--kk-accent-text);
-}
-.kk-dock > a[data-tab='add'].dock-active .kk-pill {
-  background-color: var(--kk-accent-text);
-  color: var(--color-primary-content);
-}
-.kk-dock .dock-label {
-  font-size: 0.75rem;
-  font-weight: 700;
-  line-height: 1rem;
-}
-.kk-dock > a.dock-active {
-  color: var(--kk-accent-text);
-}
-.kk-dock > a.dock-active .kk-pill {
-  background-color: var(--color-primary);
-  color: var(--color-primary-content);
-}
-.kk-dock > a:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
-}
-
-/* Search field: keyboard handling lives in src/scripts/keyboard-lift.ts */
-.kk-search:focus-within {
-  border-color: var(--color-primary);
-}
 #bottom-stack {
   will-change: transform;
 }
-#bottom-stack[data-keyboard='open'] .kk-dock {
+#bottom-stack[data-keyboard='open'] .dock {
   display: none;
 }
 
@@ -196,6 +130,21 @@
   border-top: 1px solid var(--color-base-300);
   background-color: var(--color-base-100);
   color: var(--color-base-content);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .kk-undo-bar {
+    transition:
+      opacity 0.2s ease-out,
+      display 0.2s allow-discrete;
+  }
+  .kk-undo-bar[hidden] {
+    opacity: 0;
+  }
+  @starting-style {
+    .kk-undo-bar {
+      opacity: 0;
+    }
+  }
 }
 
 /* Room under the page for whatever is stacked at the bottom: tab bar, Undo bar, search field, banners.
@@ -214,10 +163,6 @@
   font-weight: 700;
 }
 
-/* Browse grid cards (example data) */
-.kk-card {
-  position: relative;
-}
 .kk-tile {
   background: linear-gradient(160deg, var(--kk-tile-from), var(--kk-tile-to));
   display: flex;
@@ -238,23 +183,6 @@
   object-fit: cover;
   border-radius: inherit;
 }
-.kk-file {
-  min-height: 3rem;
-  padding: 0.625rem 0.75rem;
-  border: 1px solid var(--color-base-300);
-  border-radius: var(--radius-field);
-  font-size: 0.9375rem;
-}
-.kk-file::file-selector-button {
-  min-height: 2.75rem;
-  margin-right: 0.75rem;
-  padding: 0 1rem;
-  border: 0;
-  border-radius: 9999px;
-  background: var(--color-base-200);
-  color: var(--color-base-content);
-  font-weight: 700;
-}
 .kk-form-photo {
   width: 100%;
   max-height: 12rem;
@@ -262,100 +190,10 @@
   border-radius: var(--radius-box);
 }
 
-/* Filter chips: toggles in the tray and removable chips above the grid. 44px tall tap targets. */
-.kk-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  min-height: 2.75rem;
-  padding: 0 1rem;
-  border-radius: 9999px;
-  border: 1px solid var(--color-base-300);
-  background: var(--kk-card);
-  color: var(--color-base-content);
-  font-size: 0.9375rem;
-  font-weight: 700;
-}
-.kk-chip[aria-pressed='true'],
-.kk-chip-on {
-  border-color: var(--color-primary);
-  background: var(--color-primary);
-  color: var(--color-primary-content);
-}
-
-/* A Who liked it chip while ratings are unavailable: the filter is paused, so it is dashed and says so in words. */
-.kk-chip-paused {
-  border-style: dashed;
-  border-color: var(--color-base-content);
-  background: var(--kk-card);
-  color: var(--color-base-content);
-}
-
-/* Ratings (branch 3a): compact row on each card, derived Family favorite badge, notices. Tokens only. */
-.kk-rate {
-  display: flex;
-  flex-direction: column;
-  gap: 0.375rem;
-  margin-top: 0.25rem;
-}
 .kk-rate-status {
   font-size: 0.75rem;
   line-height: 1.1rem;
   color: var(--kk-muted);
-}
-.kk-rate-buttons {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.25rem;
-}
-.kk-rate-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 2.75rem;
-  min-width: 2.75rem;
-  padding: 0;
-  border-radius: 0.75rem;
-  border: 1px solid var(--color-base-300);
-  background: var(--kk-card);
-  color: var(--color-base-content);
-  -webkit-tap-highlight-color: transparent;
-}
-.kk-rate-icon {
-  width: 1.5rem;
-  height: 1.5rem;
-}
-.kk-rate-btn[aria-pressed='true'] .kk-rate-icon {
-  fill: currentColor;
-}
-.kk-rate-btn[aria-pressed='true'][data-rating='loved'] {
-  border-color: var(--color-primary);
-  background: var(--color-primary);
-  color: var(--color-primary-content);
-}
-.kk-rate-btn[aria-pressed='true'][data-rating='not-for-us'] {
-  border-color: var(--color-base-content);
-  background: var(--color-base-content);
-  color: var(--color-base-100);
-}
-.kk-rate-btn:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
-}
-.kk-rate-btn:disabled {
-  opacity: 0.55;
-}
-.kk-fav-badge {
-  position: absolute;
-  left: 0.5rem;
-  bottom: 0.5rem;
-  padding: 0.125rem 0.5rem;
-  border-radius: 9999px;
-  background: var(--color-primary);
-  color: var(--color-primary-content);
-  font-size: 0.75rem;
-  font-weight: 700;
-  line-height: 1.25rem;
 }
 .kk-notice {
   border: 1px solid var(--color-primary);
@@ -426,75 +264,12 @@
   line-height: 1.2;
   color: var(--kk-accent-text);
 }
-.kk-week-remove {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  min-width: 2.75rem;
-  min-height: 2.75rem;
-  padding: 0;
-  border: 1.5px solid var(--kk-accent-text);
-  border-radius: 9999px;
-  background: transparent;
-  color: var(--kk-accent-text);
-}
-.kk-week-remove:disabled,
-.kk-week-text:disabled,
-.kk-week-add:disabled {
+.kk-week-text:disabled {
   opacity: 0.5;
 }
-.kk-week-add {
-  display: block;
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 2.75rem;
-  border: 1.5px dashed var(--kk-muted);
-  border-radius: 1rem;
-  background: transparent;
-  color: var(--kk-accent-text);
-  font-size: 0.9375rem;
-  font-weight: 800;
-}
-.kk-week-add:focus-visible,
-.kk-week-remove:focus-visible,
-.kk-week-text:focus-visible,
-.kk-sheet-row:focus-visible {
+.kk-week-text:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
-}
-.kk-sheet-row {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 2.75rem;
-  padding: 0.5rem 0.75rem;
-  border-radius: 0.75rem;
-  text-align: left;
-}
-#plan-sheet[data-picked] .kk-sheet-row:not([data-picked]) {
-  opacity: 0.45;
-}
-.kk-sheet-row[data-picked] {
-  position: relative;
-  padding-right: 2.75rem;
-  background-color: var(--color-primary);
-  color: var(--color-primary-content);
-}
-.kk-sheet-row[data-picked] [data-role='day-status'] {
-  color: inherit;
-  font-weight: 700;
-}
-.kk-sheet-row[data-picked]::after {
-  content: '\2713';
-  position: absolute;
-  top: 50%;
-  right: 1rem;
-  transform: translateY(-50%);
-  font-size: 1.25rem;
-  font-weight: 800;
 }
 
 /* Swipe to remove: the red area sits under the card and is as wide as the card has slid. */
@@ -533,14 +308,6 @@
   transition: width 0.18s ease-out;
 }
 
-/* Plan button on each card: status on the left, a 44px outlined button on the right. */
-.kk-plan {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  margin-top: 0.25rem;
-}
 .kk-plan-status {
   flex: 1;
   min-width: 0;
@@ -548,29 +315,6 @@
   font-weight: 700;
   line-height: 1.2;
   color: var(--kk-accent-text);
-}
-.kk-plan-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.375rem;
-  min-width: 2.75rem;
-  min-height: 2.75rem;
-  margin-left: auto;
-  padding: 0 1rem;
-  border: 1.5px solid var(--kk-accent-text);
-  border-radius: 9999px;
-  background: transparent;
-  color: var(--kk-accent-text);
-  font-size: 0.8125rem;
-  font-weight: 800;
-}
-.kk-plan-btn:disabled {
-  opacity: 0.5;
-}
-.kk-plan-btn:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
 }
 
 /* Card title link: the whole card opens the recipe, and the rating and Plan buttons stay on top of it. */
@@ -591,43 +335,18 @@
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
-.kk-card .kk-rate,
-.kk-card .kk-plan {
-  position: relative;
-}
-/* On a card Plan is its own full-width 44px row under Loved it / Not for us, with its status above it. */
-.kk-card .kk-plan {
-  flex-direction: column;
-  align-items: stretch;
-  justify-content: flex-start;
-  gap: 0.25rem;
-}
-.kk-card .kk-plan-status {
-  flex: none;
-}
-.kk-card .kk-plan-btn {
-  width: 100%;
-  margin-left: 0;
-  padding: 0 0.5rem;
-  border-radius: 0.75rem;
-}
 
 /* Recipe page (branch 4a): back link, hero tile, tick rows, numbered steps. Tokens only. */
-.kk-back {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  min-height: 2.75rem;
-  padding-right: 0.75rem;
-  color: var(--kk-accent-text);
-  font-weight: 700;
-}
 [data-recipe-rows] [data-drag] {
   cursor: grab;
   touch-action: none;
 }
 [data-recipe-rows] li[data-dragging] {
-  opacity: 0.6;
+  position: relative;
+  z-index: 1;
+  border-radius: var(--radius-box);
+  background: var(--kk-card);
+  box-shadow: 0 10px 24px var(--kk-shadow);
 }
 [data-recipe-rows] li[data-dragging] [data-drag] {
   cursor: grabbing;
@@ -643,31 +362,11 @@
     aspect-ratio: 16 / 9;
   }
 }
-/* "Start cooking": the big tomato button under the title, before the rating row. */
-.kk-start-cooking {
-  display: flex;
-  width: 100%;
-  min-height: 3.5rem;
-  margin-top: 0.75rem;
-  border-radius: 9999px;
-  font-size: 1.125rem;
-  font-weight: 800;
-}
-/* The recipe page's one row of actions: the three rating icons, then Plan (outlined). */
 .kk-actions {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0.5rem;
   margin-top: 0.75rem;
-}
-.kk-actions .kk-rate-btn,
-.kk-actions .kk-plan-btn {
-  min-width: 0;
-  margin-left: 0;
-  padding: 0 0.25rem;
-  border-radius: 0.75rem;
-  font-size: 0.9375rem;
-  font-weight: 800;
 }
 .kk-plan-status-page,
 .kk-rate-status-page {
@@ -689,14 +388,6 @@
 .kk-hero .kk-tile-letter {
   font-size: 5rem;
 }
-.kk-tag {
-  padding: 0.125rem 0.75rem;
-  border: 1px solid var(--color-base-300);
-  border-radius: 9999px;
-  background: var(--kk-card);
-  font-size: 0.8125rem;
-  font-weight: 700;
-}
 .kk-source {
   display: inline-flex;
   align-items: center;
@@ -707,18 +398,10 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.kk-reset {
-  min-height: 2.75rem;
-  padding: 0 1rem;
-  border: 1.5px solid var(--kk-accent-text);
-  border-radius: 9999px;
-  background: transparent;
-  color: var(--kk-accent-text);
-  font-size: 0.875rem;
-  font-weight: 800;
-}
-.kk-reset:disabled {
-  opacity: 0.5;
+.kk-source:hover,
+.kk-source:active {
+  text-decoration-thickness: 2px;
+  color: var(--color-base-content);
 }
 .kk-ticks {
   display: flex;
@@ -734,19 +417,9 @@
   font-size: 1.0625rem;
   line-height: 1.3;
 }
-.kk-tick-box {
-  flex: none;
-  width: 1.5rem;
-  height: 1.5rem;
-  accent-color: var(--color-primary);
-}
 .kk-tick:has(input:checked) span {
   color: var(--kk-muted);
   text-decoration: line-through;
-}
-.kk-tick:has(input:focus-visible) {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
 }
 .kk-steps {
   counter-reset: step;
@@ -807,24 +480,12 @@
 }
 .kk-exit,
 .kk-cook-back {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.375rem;
   min-height: 2.75rem;
-  padding: 0 1rem;
-  border: 1px solid var(--color-base-300);
   border-radius: 9999px;
-  background: var(--kk-card);
-  color: var(--color-base-content);
   font-size: 0.9375rem;
   font-weight: 800;
-  -webkit-tap-highlight-color: transparent;
 }
-.kk-exit:focus-visible,
-.kk-cook-back:focus-visible,
-.kk-wake-dismiss:focus-visible,
-.kk-cook-main:focus-visible {
+.kk-wake-dismiss:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
@@ -937,8 +598,11 @@
   text-transform: uppercase;
 }
 .kk-cook-actions {
+  position: sticky;
+  bottom: calc(var(--kk-stack-height, 0px) + env(safe-area-inset-bottom));
   margin-top: auto;
-  padding-top: 1.5rem;
+  padding: 1rem 0 0.75rem;
+  background: var(--color-base-100);
 }
 .kk-zone-hint {
   margin-bottom: 0.5rem;
@@ -1006,11 +670,6 @@
   font-size: 0.9375rem;
   text-align: center;
 }
-.kk-fav-badge-flow {
-  position: static;
-  align-self: center;
-  margin-top: 0.75rem;
-}
 .kk-how {
   margin-top: 1.5rem;
   font-size: 1rem;
@@ -1022,12 +681,6 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
   margin-top: 0.75rem;
-}
-.kk-cook-rate .kk-rate-btn {
-  min-height: 3.5rem;
-  border-radius: 9999px;
-  font-size: 1.0625rem;
-  font-weight: 800;
 }
 .kk-cook-done .kk-rate-status-page {
   text-align: center;
@@ -1044,14 +697,9 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .kk-sheet-row {
-    transition:
-      background-color 0.15s ease,
-      opacity 0.15s ease;
-  }
   .kk-plan-status[data-flash] {
     border-radius: 0.375rem;
-    animation: kk-plan-flash 1.2s ease-out;
+    animation: kk-plan-flash 0.6s ease-out;
   }
   .kk-seg {
     transition: background-color 0.2s ease;

@@ -42,21 +42,30 @@ const rule = (selector) => {
   return css.slice(start, css.indexOf('}', start) + 1);
 };
 
-test('rating styles: 44px targets, tokens only (no hard-coded colours), pressed states, focus ring', () => {
-  const btn = rule('.kk-rate-btn {');
-  assert.match(btn, /min-height:\s*2\.75rem/);
-  const rules = [btn, rule(".kk-rate-btn[aria-pressed='true'][data-rating='loved']"), rule(".kk-rate-btn[aria-pressed='true'][data-rating='not-for-us']"), rule('.kk-fav-badge {'), rule('.kk-notice {'), rule('.kk-rate-status {')].join('\n');
-  assert.ok(!/#[0-9a-f]{3,8}\b/i.test(rules), 'no hard-coded colours');
-  assert.match(rule(".kk-rate-btn[aria-pressed='true'][data-rating='loved']"), /background:\s*var\(--color-primary\)/);
-  assert.match(rule(".kk-rate-btn[aria-pressed='true'][data-rating='not-for-us']"), /background:\s*var\(--color-base-content\)/);
-  assert.match(css, /\.kk-rate-btn:focus-visible/);
-  assert.match(css, /\.kk-rate-btn:disabled/);
+test('rating buttons are daisyUI soft buttons in a join, one colour each, 44px from the field size', () => {
+  const block = read('src/components/RatingBlock.astro');
+  assert.match(block, /loved: 'btn-primary', fine: 'btn-accent', 'not-for-us': 'btn-secondary'/);
+  assert.match(block, /'btn btn-soft group'/);
+  assert.match(block, /class="join w-full"/);
+  assert.ok(!/\.kk-rate-btn\b|\.kk-fav-badge\b/.test(css), 'no hand-rolled rating or badge CSS');
+  assert.match(css, /--size-field: 0\.275rem;/);
+  const notice = rule('.kk-notice {') + rule('.kk-rate-status {');
+  assert.ok(!/#[0-9a-f]{3,8}\b/i.test(notice), 'no hard-coded colours');
 });
 
-test('a paused Who liked it chip is dashed and uses tokens only, so it reads as paused in both themes', () => {
-  const paused = rule('.kk-chip-paused {');
-  assert.match(paused, /border-style:\s*dashed/);
-  assert.match(paused, /background(-color)?:\s*var\(--kk-card\)|background(-color)?:\s*transparent/);
-  assert.match(paused, /color:\s*var\(--color-base-content\)/);
-  assert.ok(!/#[0-9a-f]{3,8}\b|rgb\(/i.test(paused), 'no hard-coded colours');
+for (const name of ['kk-light', 'kk-dark']) {
+  test(`${name}: soft rating and chip colours read on the 8% tint daisyUI mixes into the page`, () => {
+    const t = theme(name);
+    const tint = (fg, bg) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(fg.slice(i, i + 2), 16) * 0.08 + parseInt(bg.slice(i, i + 2), 16) * 0.92).toString(16).padStart(2, '0')).join('').toUpperCase();
+    for (const c of ['primary', 'accent', 'secondary']) {
+      const fg = t[`--color-${c}`];
+      const r = contrast(fg, tint(fg, t['--color-base-100']));
+      report(`${name}: soft ${c} ${fg} on its tint`, r);
+      assert.ok(r >= 4.5, `soft ${c} = ${r.toFixed(2)}`);
+    }
+  });
+}
+
+test('a paused Who liked it chip is a daisyUI dashed button, so it reads as paused in both themes', () => {
+  assert.match(read('src/lib/ui.ts'), /pausedChipClass = 'btn btn-dash rounded-full'/);
 });

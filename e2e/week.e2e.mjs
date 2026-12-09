@@ -93,33 +93,39 @@ try {
   check('three quick taps on Remove remove it once (one save)', (await ev('window.__writes')) === 1, String(await ev('window.__writes')));
   // 7. the Undo bar sits above the tab bar; Undo, a tap on nothing else, or 10 seconds, and it goes
   await addFor(THU, 'example-1');
-  const dock = await rect('.kk-dock');
-  const tabs = () => ev("[...document.querySelectorAll('.kk-dock a')].map((a) => a.getAttribute('aria-current') === 'page' ? a.textContent.trim() : '').join('')");
-  check('before anything is removed the tab bar shows and the Undo bar is hidden', (await visible('.kk-dock')) && !(await visible('#undo-bar')) && (await tabs()) === 'Week');
+  const dock = await rect('nav[aria-label="Main"]');
+  const tabs = () => ev("[...document.querySelectorAll('nav[aria-label=\"Main\"] a')].map((a) => a.getAttribute('aria-current') === 'page' ? a.textContent.trim() : '').join('')");
+  check('adding a dinner offers Undo that names it, and the tab bar stays with Week active', (await visible('#undo-bar')) && (await text('#undo-text')) === 'Planned Weeknight Pasta for Thu' && (await visible('nav[aria-label="Main"]')) && (await tabs()) === 'Week', await text('#undo-text'));
+  await click('#undo-button');
+  check('Undo after adding empties the day again, saved too', (await visible(`${dinner(THU)} [data-role="add"]`)) && !(await visible('#undo-bar')) && !(await saved()).entries[THU]?.recipeId);
+  await addFor(THU, 'example-1');
   await click(`${dinner(THU)} button[aria-label^="Remove "]`);
-  check('removing shows the Undo bar and keeps the tab bar', (await visible('#undo-bar')) && (await visible('.kk-dock')));
+  check('removing shows the Undo bar and keeps the tab bar', (await visible('#undo-bar')) && (await visible('nav[aria-label="Main"]')));
   check('the Undo bar says what came off which day', (await text('#undo-text')) === 'Took Weeknight Pasta off Thu', await text('#undo-text'));
   const bar = await rect('#undo-bar');
   check('the Undo bar is exactly the tab bar\'s height and sits right above it', Math.abs(bar.h - dock.h) < 1 && Math.abs(bar.y + bar.h - dock.y) < 1, `${bar.h} vs ${dock.h}, y ${bar.y} vs ${dock.y}`);
   check('the Undo button is at least 44px tall', (await rect('#undo-button')).h >= 44);
   await click('#undo-button');
-  check('Undo puts the dinner back on the same day and the tab bar returns with Week still active', (await name(THU)) === 'Weeknight Pasta' && (await visible('.kk-dock')) && !(await visible('#undo-bar')) && (await tabs()) === 'Week');
+  check('Undo puts the dinner back on the same day and the tab bar returns with Week still active', (await name(THU)) === 'Weeknight Pasta' && (await visible('nav[aria-label="Main"]')) && !(await visible('#undo-bar')) && (await tabs()) === 'Week');
   check('the restored dinner is saved, not just drawn', (await saved()).entries[THU].recipeId === 'example-1');
   await ev("window.__delays = []; const st = window.setTimeout; window.setTimeout = (fn, ms, ...a) => { window.__delays.push(ms); return st(fn, ms === 10000 ? 400 : ms, ...a); };");
   await click(`${dinner(THU)} button[aria-label^="Remove "]`);
   check('the Undo offer is set to last 10 seconds', (await ev('window.__delays.includes(10000)')) === true);
   await sleep(800);
-  check('after the time runs out the tab bar is back, Week still active, and the dinner stays removed', (await visible('.kk-dock')) && !(await visible('#undo-bar')) && (await tabs()) === 'Week' && (await visible(`${dinner(THU)} [data-role="add"]`)));
+  check('after the time runs out the tab bar is back, Week still active, and the dinner stays removed', (await visible('nav[aria-label="Main"]')) && !(await visible('#undo-bar')) && (await tabs()) === 'Week' && (await visible(`${dinner(THU)} [data-role="add"]`)));
   await addFor(THU, 'example-1');
   await click(`${dinner(THU)} button[aria-label^="Remove "]`);
   await addFor(SAT, 'example-2');
-  check('planning something else ends the Undo offer', !(await visible('#undo-bar')) && (await visible('.kk-dock')));
+  const swapped = await text('#undo-text');
+  check('planning something else swaps the removal offer for one about the new dinner', (await visible('#undo-bar')) && swapped.startsWith('Planned ') && swapped.endsWith(' for Sat'), swapped);
+  await click('#undo-button');
+  check('that Undo only takes the new dinner off, the removed one stays removed', (await visible(`${dinner(SAT)} [data-role="add"]`)) && (await visible(`${dinner(THU)} [data-role="add"]`)));
   // 8. when saving fails: banner, controls paused, the change waits for Retry
   await addFor(THU, 'example-1');
   await ev("window.__fail = true; const set2 = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (window.__fail && k === 'kk:week-plan') throw new Error('full'); return set2.call(this, k, v); };");
   await click(`${dinner(THU)} button[aria-label^="Remove "]`); // fails: the dinner is not removed, no Undo is offered
   check('a failed save shows "Week plan unavailable. Your changes will save when you tap Retry."', (await visible('#week-unavailable')) && (await text('#week-unavailable p')) === 'Week plan unavailable. Your changes will save when you tap Retry.', await text('#week-unavailable p'));
-  check('a failed removal offers no Undo and the dinner is still shown', !(await visible('#undo-bar')) && (await visible('.kk-dock')) && (await name(THU)) === 'Weeknight Pasta');
+  check('a failed removal offers no Undo and the dinner is still shown', !(await visible('#undo-bar')) && (await visible('nav[aria-label="Main"]')) && (await name(THU)) === 'Weeknight Pasta');
   check('Retry is at least 44px tall', (await rect('#week-retry')).h >= 44);
   check('Add, change and Remove are paused while it is unavailable', await ev("[...document.querySelectorAll('#week-list button')].every((b) => b.disabled)"));
   await ev(`document.querySelector('${dinner(THU)} button[aria-label^="Remove "]').click()`);
@@ -139,7 +145,7 @@ try {
     const bar = await rect(barSel), last = await rect(`${row(SUN)}`), hint = await rect('#week-list + p');
     return { gapRow: bar.y - (last.y + last.h), gapHint: bar.y - (hint.y + hint.h) };
   };
-  const tabGap = await clearance('.kk-dock');
+  const tabGap = await clearance('nav[aria-label="Main"]');
   const roomVar = await ev("document.documentElement.style.getPropertyValue('--kk-stack-height')");
   check('after load the stack-height variable is set to a non-zero value', /^[\d.]+px$/.test(roomVar) && parseFloat(roomVar) > 0, roomVar);
   check('and it matches the real bottom stack', Math.abs(parseFloat(roomVar) - (await rect('#bottom-stack')).h) <= 1, roomVar);

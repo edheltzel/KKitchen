@@ -151,7 +151,7 @@ try {
   await goto('/');
   await ev('localStorage.clear()');
   await goto('/');
-  check('ratings: nobody picked yet: the hint shows and the rating buttons are still enabled (only "unavailable" disables them)', (await visible('#me-hint')) && (await ev("[...document.querySelectorAll('.kk-rate-btn')].every((b) => !b.disabled)")));
+  check('ratings: nobody picked yet: the hint shows and the rating buttons are still enabled (only "unavailable" disables them)', (await visible('#me-hint')) && (await ev("[...document.querySelectorAll('[data-rating]')].every((b) => !b.disabled)")));
   const pickerInView = () => ev("(() => { const r = document.querySelector('#me-picker').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })()");
   await ev('window.scrollTo(0, 99999)');
   await sleep(100);
@@ -166,7 +166,7 @@ try {
   await sleep(200);
   check('after picking someone the page returns to the card that was tapped, and still nothing is saved', (await cardInView('example-6')) && (await saved()) === null && (await pressed(rb('example-6', 'loved'))) === 'false', `y=${await ev('scrollY')}`);
   await ev('window.scrollTo(0, 0)');
-  check('picker: "I\'m Ed" is pressed, remembered on the phone, hint gone, buttons enabled', (await pressed('[data-me="ed"]')) === 'true' && (await ev("document.querySelector('#me-hint').dataset.nudge")) !== 'on' && (await ev("localStorage.getItem('kk:me')")) === 'ed' && !(await visible('#me-hint')) && (await ev("[...document.querySelectorAll('.kk-rate-btn')].every((b) => !b.disabled)")));
+  check('picker: "I\'m Ed" is pressed, remembered on the phone, hint gone, buttons enabled', (await pressed('[data-me="ed"]')) === 'true' && (await ev("document.querySelector('#me-hint').dataset.nudge")) !== 'on' && (await ev("localStorage.getItem('kk:me')")) === 'ed' && !(await visible('#me-hint')) && (await ev("[...document.querySelectorAll('[data-rating]')].every((b) => !b.disabled)")));
   await ev('window.__len = history.length');
   await click(rb('example-1', 'loved'));
   check('Ed taps Loved it: pressed, status line says so, no favorite yet', (await pressed(rb('example-1', 'loved'))) === 'true' && (await status('example-1', 'ed')) === 'Ed: Loved it' && (await status('example-1', 'kristina')) === 'Kristina: not rated yet' && !(await badge('example-1')), `${await status('example-1', 'ed')}`);
@@ -193,7 +193,7 @@ try {
   check('tab bar is showing before any Undo bar', (await visible('nav[aria-label="Main"]')) && dockBefore.height > 60 && Math.abs(dockBefore.bottom - PHONE_HEIGHT) < 1, JSON.stringify(dockBefore));
   await click(rb('example-1', 'loved')); // same button again = clear
   check('tapping Loved it again clears it and the favorite goes away', (await pressed(rb('example-1', 'loved'))) === 'false' && (await status('example-1', 'kristina')) === 'Kristina: not rated yet' && !(await badge('example-1')));
-  check('removing a Family favorite shows the Undo bar', (await visible('#undo-bar')) && (await text('#undo-text')) === 'Family favorite removed' && (await ev("document.querySelector('#undo-bar').getAttribute('role')")) === 'status');
+  check('removing a Family favorite shows the Undo bar', (await visible('#undo-bar')) && (await text('#undo-text')) === 'Family favorite removed' && (await ev("document.querySelector('#undo-live').textContent")) === 'Family favorite removed');
   const bar = await rect('#undo-bar');
   check('the tab bar stays visible while the Undo bar shows', await visible('nav[aria-label="Main"]'), JSON.stringify(bar));
   check('while the Undo bar shows, the tab bar still marks Recipes as the current tab (aria-current and dock-active)', await activeTabKept());
@@ -285,7 +285,7 @@ try {
   await click(rb('example-2', 'loved'));
   check('failed save: "Ratings unavailable" with a Retry button (role=alert)', (await visible('#ratings-unavailable')) && (await text('#ratings-unavailable p')) === 'Ratings unavailable. Your taps will save when you tap Retry.' && (await text('#ratings-retry')) === 'Retry' && (await ev("document.querySelector('#ratings-unavailable').getAttribute('role')")) === 'alert');
   check('Retry button is >= 44px', await ev("(() => { const r = document.querySelector('#ratings-retry').getBoundingClientRect(); return r.height >= 43.5 && r.width >= 43.5; })()"));
-  check('while unavailable the rating buttons are disabled and the cards say so', (await ev("[...document.querySelectorAll('.kk-rate-btn')].every((b) => b.disabled)")) && (await status('example-2', 'ed')) === 'Ed: unavailable');
+  check('while unavailable the rating buttons are disabled and the cards say so', (await ev("[...document.querySelectorAll('[data-rating]')].every((b) => b.disabled)")) && (await status('example-2', 'ed')) === 'Ed: unavailable');
   await type('tomato');
   check('while unavailable, search still works', (await countText()) === '2 recipes' && JSON.stringify(await visibleCards()) === '["Weeknight Pasta","Tomato Soup"]', await countText());
   await clearInput();
@@ -293,7 +293,7 @@ try {
   check('while unavailable, filters still work', (await countText()) === '2 recipes', await countText());
   await click(chip('who', 'favorite'));
   check('while unavailable, the rating filter is paused instead of hiding everything', (await countText()) === '2 recipes' && (await text('#who-note')).includes('unavailable'), `${await countText()} ${await text('#who-note')}`);
-  check('while unavailable, the Who liked it chip in the chips row shows as paused (in words, not only colour)', (await ev("(() => { const c = document.querySelector('#chips button[data-group=\"who\"]'); return !!c && c.dataset.paused === 'true' && c.textContent.trim() === 'Family favorites, paused' && c.getAttribute('aria-label') === 'Remove filter: Family favorites (paused until ratings load)' && c.classList.contains('kk-chip-paused'); })()")) && (await ev("(() => { const c = document.querySelector('#chips button[data-group=\"meal\"]'); return !!c && !c.dataset.paused && !c.textContent.includes('paused'); })()")));
+  check('while unavailable, the Who liked it chip in the chips row shows as paused (in words, not only colour)', (await ev("(() => { const c = document.querySelector('#chips button[data-group=\"who\"]'); return !!c && c.dataset.paused === 'true' && c.textContent.trim() === 'Family favorites, paused' && c.getAttribute('aria-label') === 'Remove filter: Family favorites (paused until ratings load)' && c.classList.contains('btn-dash'); })()")) && (await ev("(() => { const c = document.querySelector('#chips button[data-group=\"meal\"]'); return !!c && !c.dataset.paused && !c.textContent.includes('paused'); })()")));
   await click(chip('who', 'favorite'));
   await click(chip('meal', 'breakfast'));
   await click('#ratings-retry');
@@ -303,7 +303,7 @@ try {
   check('Retry after the problem clears: banner gone, the failed tap is saved and shown', !(await visible('#ratings-unavailable')) && (await pressed(rb('example-2', 'loved'))) === 'true' && (await status('example-2', 'ed')) === 'Ed: Loved it' && (await saved())['example-2'].ed.value === 'loved', `${await status('example-2', 'ed')}`);
   check('who note is back to normal', !(await text('#who-note')).includes('unavailable'));
   await click(chip('who', 'favorite'));
-  check('after Retry the Who liked it chip is no longer paused', (await ev("(() => { const c = document.querySelector('#chips button[data-group=\"who\"]'); return !!c && !c.dataset.paused && c.textContent.trim() === 'Family favorites' && !c.classList.contains('kk-chip-paused'); })()")));
+  check('after Retry the Who liked it chip is no longer paused', (await ev("(() => { const c = document.querySelector('#chips button[data-group=\"who\"]'); return !!c && !c.dataset.paused && c.textContent.trim() === 'Family favorites' && !c.classList.contains('btn-dash'); })()")));
   await click(chip('who', 'favorite'));
 
   // failure: load fails

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Bottom bar concepts</title>
+<link href="https://cdn.jsdelivr.net/npm/daisyui@5.8.1/daisyui.css" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<style>
+[data-theme="kk-light"]{color-scheme:light;--color-base-100:#FAF6EF;--color-base-200:#F1EADD;--color-base-300:#E3D8C6;--color-base-content:#3B2A20;--color-primary:#B8421F;--color-primary-content:#FFFFFF;--color-secondary:#7A5C3E;--color-secondary-content:#FFFFFF;--color-accent:#4F6B3A;--color-accent-content:#FFFFFF;--color-neutral:#3B2A20;--color-neutral-content:#FAF6EF;--kk-card:#FFFFFF;--kk-accent:#A63A1A;--kk-muted:#6B5B4F;--kk-tile:#E3D8C6;--radius-selector:1rem;--radius-field:.5rem;--radius-box:.75rem;--size-field:.275rem;--size-selector:.25rem;--border:1px;--depth:0;--noise:0}
+[data-theme="kk-dark"]{color-scheme:dark;--color-base-100:#33251B;--color-base-200:#2A1F18;--color-base-300:#221812;--color-base-content:#FAF6EF;--color-primary:#EE8A5C;--color-primary-content:#2A1409;--color-secondary:#D9B88E;--color-secondary-content:#2A1C12;--color-accent:#B9C68A;--color-accent-content:#1A1F0C;--color-neutral:#FAF6EF;--color-neutral-content:#33251B;--kk-card:#3E2C20;--kk-accent:#F4A57E;--kk-muted:#CDBBA5;--kk-tile:#55402F;--radius-selector:1rem;--radius-field:.5rem;--radius-box:.75rem;--size-field:.275rem;--size-selector:.25rem;--border:1px;--depth:0;--noise:0}
+body{font-family:ui-rounded,"SF Pro Rounded",system-ui,-apple-system,sans-serif}
+.kk-card{background:var(--kk-card)}
+.kk-tile{background:var(--kk-tile)}
+.kk-accent{color:var(--kk-accent)}
+.kk-muted{color:var(--kk-muted)}
+.notch{--r:2.4rem;-webkit-mask:radial-gradient(circle var(--r) at 50% 0,#0000 98%,#000) ;mask:radial-gradient(circle var(--r) at 50% 0,#0000 98%,#000)}
+</style>
+</head>
+<body class="bg-base-100 text-base-content">
+<div id="app" class="relative mx-auto h-dvh max-w-md overflow-hidden"></div>
+<template id="icons">
+</template>
+<script>
+const q = new URLSearchParams(location.search);
+document.documentElement.dataset.theme = q.get('t') === 'dark' ? 'kk-dark' : 'kk-light';
+const c = q.get('c') ?? '1';
+const svg = (d, extra = '') => '<svg viewBox="0 0 24 24" class="size-6 ' + extra + '" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
+const I = {
+  recipes: '<path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v14H6.5A1.5 1.5 0 0 0 5 18.5v-14Z"/><path d="M5 18.5A1.5 1.5 0 0 0 6.5 20H19M9 7.5h6"/>',
+  week: '<rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/>',
+  add: '<path d="M12 5v14M5 12h14"/>',
+  fav: '<path d="M12 20s-7-4.4-7-9a4 4 0 0 1 7-2 4 4 0 0 1 7 2c0 4.6-7 9-7 9Z"/>',
+  tonight: '<path d="M2 12h20"/><path d="M20 12v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8"/><path d="m4 8 16-4"/><path d="m8.86 6.78-.45-1.81a2 2 0 0 1 1.45-2.43l1.94-.48a2 2 0 0 1 2.43 1.46l.45 1.8"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/>',
+};
+const cards = '<header class="px-4 pt-5"><h1 class="text-3xl font-extrabold tracking-tight">Kris\'s Kitchen</h1><p class="kk-accent mt-1 text-sm font-semibold">4 recipes</p></header>' +
+  '<div class="mt-4 grid grid-cols-2 gap-3 px-4">' + ['Fried Chicken','Brownies','Slow Cooker Roast','Probe Soup'].map((n) =>
+  '<div class="card card-border kk-card overflow-hidden border-base-300"><div class="kk-tile aspect-[4/3]"></div><div class="card-body gap-1 p-3"><h2 class="card-title text-[15px]">' + n + '</h2><p class="kk-muted font-mono text-[13px]">45 min</p></div></div>').join('') + '</div>';
+const item = (id, label, active) => '<a href="#" ' + (active ? 'aria-current="page" ' : '') + 'class="' + (active ? 'text-[var(--kk-accent)] ' : '') + 'focus-visible:outline-2 focus-visible:outline-primary">' + svg(I[id], active && id === 'fav' ? 'fill-current' : '') + '<span class="dock-label text-xs font-bold">' + label + '</span></a>';
+let bar = '';
+if (c === '1') {
+  bar = '<nav class="dock dock-lg absolute border-t border-base-300 bg-base-100" aria-label="Main">' +
+    item('recipes', 'Recipes', true) + item('week', 'Week') +
+    '<a href="#" class="!overflow-visible" aria-label="Add a recipe"><span class="-mt-9 grid size-16 place-items-center rounded-full bg-primary text-primary-content shadow-lg ring-[6px] ring-base-100">' + svg(I.add, 'size-8') + '</span><span class="dock-label text-xs font-bold kk-accent">Add</span></a>' +
+    item('fav', 'Favorites') + item('tonight', 'Tonight') + '</nav>';
+}
+if (c === '2') {
+  bar = '<div class="absolute inset-x-0 bottom-0"><a href="#" aria-label="Add a recipe" class="btn btn-circle btn-primary absolute left-1/2 top-0 z-10 size-16 -translate-x-1/2 -translate-y-1/2 shadow-xl">' + svg(I.add, 'size-8') + '</a>' +
+    '<nav class="dock dock-lg notch relative bg-neutral text-neutral-content" aria-label="Main">' +
+    item('recipes', 'Recipes', true).replace('text-[var(--kk-accent)]', 'text-primary') + item('week', 'Week') +
+    '<span aria-hidden="true" class="pointer-events-none !justify-end pb-1"><span class="dock-label text-xs font-bold">Add</span></span>' +
+    item('fav', 'Favorites') +
+    '<a href="#"><span class="grid size-7 place-items-center rounded-full bg-primary text-xs font-extrabold text-primary-content">E</span><span class="dock-label text-xs font-bold">Ed</span></a>' +
+    '</nav></div>';
+}
+if (c === '3') {
+  const pill = (h) => h.replace('text-[var(--kk-accent)] ', 'bg-neutral-content/15 ');
+  bar = '<div class="absolute inset-x-3 bottom-3"><nav class="dock relative h-[4.25rem] rounded-full bg-neutral px-2 text-neutral-content shadow-2xl [&>*]:mb-0 [&>*]:rounded-full" aria-label="Main">' +
+    pill(item('recipes', 'Recipes', true)) + item('week', 'Week') +
+    '<a href="#" aria-label="Add a recipe" class="!max-w-none !bg-transparent"><span class="grid size-[3.75rem] place-items-center rounded-full bg-primary text-primary-content shadow-md ring-4 ring-neutral">' + svg(I.add, 'size-8') + '</span></a>' +
+    item('fav', 'Favorites') + item('search', 'Search') + '</nav></div>';
+}
+document.getElementById('app').innerHTML = cards + bar;
+</script>
+</body>
+</html>

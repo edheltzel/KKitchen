@@ -91,7 +91,7 @@ try {
     (await ev(`Array.from(document.querySelectorAll('#screen-done button[data-me]'), (b) => b.innerText.trim()).join('|')`)) === "I'm Ed|I'm Kristina",
     JSON.stringify(dinnerRatings));
   await click('[data-me="ed"]');
-  await click('.kk-rate-btn[data-rating="loved"]');
+  await click('[data-rating="loved"]');
   check('Ed rates Loved it on Done: the status line and the saved rating', (await text('p[data-person="ed"]')) === 'Ed: Loved it' && (await ev("localStorage.getItem('kk:ratings')")) !== null);
 
   // --- reload on Done: it stays on Done and does not clear again ---------------------------------------------------------

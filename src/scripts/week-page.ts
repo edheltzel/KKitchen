@@ -4,6 +4,7 @@ import { createWeekController } from './week-controller';
 import { planStore, PLAN_KEY } from './import-local';
 import { phoneStorage } from './phone-storage';
 import { createUndoBar } from './undo-bar';
+import { tap } from './haptic';
 import { noteText, weekDays, weekRange, type WeekDay } from './week-plan';
 
 const $ = <T extends HTMLElement>(selector: string): T => document.querySelector<T>(selector)!;
@@ -83,7 +84,7 @@ function dinnerCell(day: WeekDay, recipeId: string, note: string | null, disable
   const letter = el('span', 'kk-tile-letter kk-week-letter');
   letter.textContent = name.slice(0, 1).toUpperCase();
   tile.append(letter);
-  const words = el('button', 'kk-week-text', 'change');
+  const words = el('button', 'kk-week-text -my-1 rounded-field px-2 hover:bg-base-200 active:bg-base-300', 'change');
   words.type = 'button';
   words.disabled = disabled;
   words.setAttribute('aria-label', `Change the dinner on ${day.long}`);
@@ -96,7 +97,7 @@ function dinnerCell(day: WeekDay, recipeId: string, note: string | null, disable
     noteEl.textContent = note;
     words.append(noteEl);
   }
-  const remove = el('button', 'kk-week-remove', 'remove');
+  const remove = el('button', 'kk-week-remove btn btn-circle btn-outline btn-primary', 'remove');
   remove.type = 'button';
   remove.disabled = disabled;
   remove.setAttribute('aria-label', `Remove ${name} from ${day.long}`);
@@ -119,7 +120,7 @@ function dinnerCell(day: WeekDay, recipeId: string, note: string | null, disable
 }
 
 function emptyCell(day: WeekDay, disabled: boolean): HTMLElement {
-  const add = el('button', 'kk-week-add', 'add');
+  const add = el('button', 'kk-week-add btn btn-dash btn-block rounded-box text-[15px] text-kk-accent', 'add');
   add.type = 'button';
   add.disabled = disabled;
   add.textContent = '+ Add a dinner';
@@ -133,7 +134,7 @@ function render(): void {
   if (view.plan) lastPlan = view.plan;
   const plan = lastPlan ?? {};
   const note = noteText(view.note, longOf, nameOf);
-  if (view.undo) undoText.textContent = `Took ${nameOf(view.undo.recipeId)} off ${shortOf(view.undo.day)}`;
+  if (view.undo) undoText.textContent = view.undo.restore ? `Planned ${nameOf(view.undo.recipeId)} for ${shortOf(view.undo.day)}` : `Took ${nameOf(view.undo.recipeId)} off ${shortOf(view.undo.day)}`;
   undoBar.show(view.undo);
   unavailableBar.hidden = !view.unavailable;
   for (const day of days) {
@@ -166,8 +167,17 @@ $('#week-list').addEventListener('click', (event) => {
   if (swallowClick || !target || target.disabled) return;
   const day = dayOf(target.closest<HTMLElement>('li[data-day]')!.dataset.day!);
   if (target.dataset.role === 'add' || target.dataset.role === 'change') openSheet(day);
-  if (target.dataset.role === 'remove' || target.dataset.role === 'reveal') void controller.remove(day.key);
+  if (target.dataset.role === 'remove' || target.dataset.role === 'reveal') {
+    tap();
+    void controller.remove(day.key).then(() => refocus(day.key));
+  }
 });
+
+function refocus(key: string): void {
+  const active = document.activeElement;
+  if (active && active !== document.body && active.isConnected && !sheet.contains(active)) return;
+  rows.get(key)?.li.querySelector<HTMLElement>('[data-role="change"], [data-role="add"]')?.focus();
+}
 
 // Swipe left on a dinner: past about 40px it can rest open on the red Remove; a long swipe (more than half
 // the row) says "Release to remove" and removes when the finger lifts. A mostly-vertical drag is just scrolling.
@@ -228,6 +238,7 @@ function endDrag(event: PointerEvent): void {
   if (event.type === 'pointercancel') return settle(current.swipe, 'closed');
     if (-current.offset > current.width * LONG) {
       settle(current.swipe, 'closed');
+      tap();
       void controller.remove(day);
     } else settle(current.swipe, -current.offset > REVEAL / 2 ? 'open' : 'closed');
 }
@@ -240,7 +251,8 @@ sheet.addEventListener('click', (event) => {
     const day = addDay;
     addDay = null;
     sheet.close();
-    void controller.plan(day.key, button.dataset.id!);
+    tap();
+    void controller.plan(day.key, button.dataset.id!, { offerUndo: true }).then(() => refocus(day.key));
   });
 
 // What a change did, for people who cannot see the row: a polite announcement.
@@ -250,7 +262,7 @@ controller.subscribe(() => {
   if (view.note && view.note !== announced) {
     announced = view.note;
     live.textContent =
-      noteText(view.note, longOf, nameOf) ?? `Planned ${nameOf(lastPlan?.[view.note.day]?.recipeId ?? '')} on ${longOf(view.note.day)}.`;
+      noteText(view.note, longOf, nameOf) ?? `Planned ${nameOf((view.plan ?? lastPlan)?.[view.note.day]?.recipeId ?? '')} on ${longOf(view.note.day)}.`;
   }
 });
 controller.subscribe(render);

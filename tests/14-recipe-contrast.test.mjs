@@ -36,8 +36,8 @@ for (const name of ['kk-light', 'kk-dark']) {
 
 test('the recipe page rules take their colours from tokens (no hard-coded colours)', () => {
   const rules = [...css.matchAll(/^\.kk-(?:back|hero|tag|source|reset|ticks?|tick-box|steps)[^{]*\{[^}]*\}/gm)].map((m) => m[0]);
-  assert.ok(rules.length >= 12, `found ${rules.length} recipe page rules`);
+  assert.ok(rules.length >= 6, `found ${rules.length} recipe page rules`);
   for (const rule of rules) assert.ok(!/#[0-9a-f]{3,8}\b|rgba?\(/i.test(rule), `hard-coded colour in: ${rule.slice(0, 60)}`);
-  assert.match(css.match(/^\.kk-tick-box\s*\{[^}]*\}/m)[0], /accent-color:\s*var\(--color-primary\)/);
+  assert.match(read('src/lib/ui.ts'), /tickBoxClass = 'kk-tick-box checkbox checkbox-primary'/);
   assert.match(css.match(/^\.kk-steps > li::before\s*\{[^}]*\}/m)[0], /background:\s*var\(--color-primary\)[^}]*color:\s*var\(--color-primary-content\)/);
 });
