@@ -6,6 +6,7 @@ import { PERSON_LABEL, PEOPLE, RATING_LABEL, isFamilyFavorite, ratingOf, type Pe
 import { RATINGS_KEY, createIdentity, createLocalRatingsStore } from './ratings-store';
 import { createRatingsController, type RatingsView } from './ratings-controller';
 import { phoneStorage } from './phone-storage';
+import { tap } from './haptic';
 import type { UndoOffer, createUndoSlot } from './undo-slot';
 
 const $ = <T extends HTMLElement>(selector: string): T => document.querySelector<T>(selector)!;
@@ -142,6 +143,7 @@ export function mountRatings({
     const id = card?.dataset.id;
     if (!button || !card || !id) return;
     if (controller.view().me === null) return nudgePicker(card);
+    tap();
     void controller.tap(id, button.dataset.rating as Rating);
   });
   for (const button of meButtons) {

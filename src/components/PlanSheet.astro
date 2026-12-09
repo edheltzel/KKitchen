@@ -7,18 +7,25 @@ export const prerender = true;
 <dialog id="plan-sheet" class="modal modal-bottom" aria-labelledby="plan-title">
   <div class="modal-box mx-auto max-w-md rounded-t-3xl bg-base-100 p-0">
     <h2 id="plan-title" class="px-5 pt-4 text-xl font-extrabold">Plan a dinner</h2>
-    <ul class="mt-2 px-3">
+    <ul class="mt-2 flex flex-col gap-1 px-3">
       {days.map((day, i) => (
         <li>
-          <button type="button" class="kk-sheet-row" data-slot={i}>
-            <span class="font-bold" data-role="day-label">{day}</span>
-            <span class="text-[13px] text-kk-muted" data-role="day-status"></span>
+          <button type="button" class="btn btn-ghost btn-block group h-auto min-h-14 justify-between gap-3 rounded-box px-3 py-2 font-normal motion-safe:transition-[scale,opacity] motion-safe:active:scale-[0.98] in-data-picked:opacity-45 data-picked:bg-primary data-picked:text-primary-content data-picked:opacity-100" data-slot={i} data-state="free">
+            <span class="flex min-w-0 flex-col items-start text-left">
+              <span class="text-[15px] font-bold" data-role="day-label">{day}</span>
+              <span class="text-[13px] text-kk-muted group-data-picked:font-bold group-data-picked:text-primary-content" data-role="day-status"></span>
+            </span>
+            <span class="grid size-10 shrink-0 place-items-center rounded-full bg-primary/10 text-kk-accent group-data-[state=here]:bg-primary group-data-[state=here]:text-primary-content group-data-picked:bg-primary-content group-data-picked:text-primary" aria-hidden="true">
+              <svg viewBox="0 0 24 24" class="size-5 group-data-[state=here]:hidden group-data-[state=taken]:hidden group-data-picked:hidden" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M12 5v14M5 12h14" /></svg>
+              <svg viewBox="0 0 24 24" class="hidden size-5 group-data-[state=taken]:block group-data-picked:hidden" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="m16 3 4 4-4 4" /><path d="M20 7H4" /><path d="m8 21-4-4 4-4" /><path d="M4 17h16" /></svg>
+              <svg viewBox="0 0 24 24" class="hidden size-5 group-data-[state=here]:block group-data-picked:block" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+            </span>
           </button>
         </li>
       ))}
     </ul>
     <form method="dialog" class="mt-2 border-t border-base-300 bg-base-100 px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
-      <button class="btn btn-block h-12 min-h-11 rounded-full text-base">Cancel</button>
+      <button class="btn btn-block h-12 rounded-full text-base">Cancel</button>
     </form>
   </div>
   <form method="dialog" class="modal-backdrop">

@@ -84,6 +84,7 @@ export function mountPlanSheet({
       const here = dinnerOf(key);
       const elsewhere = daysOf(card.id).find((k) => k !== key);
       let status: string;
+      button.dataset.state = here === card.id ? 'here' : here ? 'taken' : 'free';
       if (here === card.id) status = 'Planned here';
       else {
         const parts: string[] = [];

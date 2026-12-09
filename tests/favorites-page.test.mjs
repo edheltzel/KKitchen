@@ -15,7 +15,7 @@ test('favorites page builds with the Recipes layout hooks', () => {
 });
 
 test('empty line names a Family favorite and links to Recipes', () => {
-  assert.match(page, /<div[^>]*id="empty"[^>]*hidden[^>]*class="mt-6 rounded-2xl border border-base-300 bg-kk-card p-5 text-center"/);
+  assert.match(page, /<div[^>]*id="empty"[^>]*hidden[^>]*class="card card-border mt-6 border-base-300 bg-kk-card p-5 text-center"/);
   assert.match(page, /<p[^>]*id="empty-message"[^>]*>A Family favorite is a recipe both Ed and Kristina loved\.<\/p>/);
   assert.match(page, /<a href="\/"[^>]*>\s*Recipes\s*<\/a>/);
 });

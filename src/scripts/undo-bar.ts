@@ -1,6 +1,5 @@
-// The Undo bar that sits above the tab bar (#bottom-stack[data-undo] marks it). Shared by the
-// ratings and the week plan. An Undo offer stays for `seconds`, then `expire` is called; showing the same
-// offer object again does not restart the clock.
+import { tap } from './haptic';
+
 export function createUndoBar({
   bar,
   stack,
@@ -14,14 +13,48 @@ export function createUndoBar({
 }) {
   let timer = 0;
   let shown: object | null = null;
+  let held = 0;
+  let returnTo: HTMLElement | null = null;
+  const live = document.getElementById('undo-live');
+  const start = () => {
+    clearTimeout(timer);
+    if (shown && held === 0) timer = window.setTimeout(expire, seconds * 1000);
+  };
+  const hold = (on: boolean) => {
+    held = Math.max(0, held + (on ? 1 : -1));
+    if (held > 0) clearTimeout(timer);
+    else start();
+  };
+  bar.addEventListener('focusin', (event) => {
+    const from = event.relatedTarget;
+    if (from instanceof HTMLElement && !bar.contains(from)) returnTo = from;
+    if (!from || !bar.contains(from as Node)) hold(true);
+  });
+  bar.addEventListener('focusout', (event) => {
+    if (!bar.contains(event.relatedTarget as Node | null)) hold(false);
+  });
+  bar.addEventListener('pointerenter', () => hold(true));
+  bar.addEventListener('pointerleave', () => hold(false));
+  bar.addEventListener('click', (event) => {
+    if ((event.target as HTMLElement).closest('button')) tap();
+  });
   return {
     show(offer: object | null): void {
+      const hadFocus = bar.contains(document.activeElement);
       bar.hidden = offer === null;
       stack.dataset.undo = offer ? 'on' : 'off';
+      if (offer === null) held = 0;
+      if (offer === null && hadFocus) {
+        const main = document.querySelector<HTMLElement>('main');
+        const target = returnTo?.isConnected && returnTo.getClientRects().length ? returnTo : main;
+        if (target === main) main?.setAttribute('tabindex', '-1');
+        target?.focus({ preventScroll: true });
+      }
       if (offer === shown) return;
       shown = offer;
-      clearTimeout(timer);
-      if (offer) timer = window.setTimeout(expire, seconds * 1000);
+      if (offer && live) live.textContent = bar.querySelector('#undo-text')?.textContent ?? '';
+      if (!offer) returnTo = null;
+      start();
     },
   };
 }

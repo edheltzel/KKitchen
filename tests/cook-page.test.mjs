@@ -19,7 +19,7 @@ test('noindex, titled with the recipe, and no tab bar (cooking mode hides it)', 
     const html = page(r);
     assert.match(html, /<meta name="robots" content="noindex"/);
     assert.ok(html.includes(`<title>Cooking ${exampleTitle(r)}`), `${r.id}: title`);
-    assert.ok(!/kk-dock/.test(html), `${r.id}: no tab bar`);
+    assert.ok(!/<nav class="dock/.test(html), `${r.id}: no tab bar`);
     assert.ok(!/aria-label="Main"|data-tab=/.test(html));
   }
 });

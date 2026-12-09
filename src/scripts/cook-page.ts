@@ -1,5 +1,6 @@
 // Cooking mode: Gather, one screen per step, Done. Position is the address hash (replaceState, see docs/cooking-mode-notes.md);
 // ticks share the recipe page's store and controller; Done reuses the ratings controller; wake-lock.ts keeps the screen on.
+import { tickBoxClass, tickRowClass } from '../lib/ui';
 import { createSession } from './browse-state';
 import { back, encode, next, parse, segments, stepCount, type CookState } from './cook-machine';
 import { exitAction } from './cook-exit';
@@ -58,10 +59,10 @@ function renderUseNow(ids: readonly string[]): void {
     ...ids.map((id) => {
       const li = document.createElement('li');
       const label = document.createElement('label');
-      label.className = 'kk-tick';
+      label.className = tickRowClass;
       const box = document.createElement('input');
       box.type = 'checkbox';
-      box.className = 'kk-tick-box';
+      box.className = tickBoxClass;
       box.dataset.use = id;
       box.checked = ticks.view().checked.has(id);
       box.addEventListener('change', () => ticks.toggle(id));

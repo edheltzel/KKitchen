@@ -18,7 +18,7 @@ try {
   await goto('/');
   check('every card has a Plan button at least 44px tall', await ev(`[...document.querySelectorAll('#recipe-grid [data-role="plan"]')].length === 6 && [...document.querySelectorAll('#recipe-grid [data-role="plan"]')].every((b) => b.getBoundingClientRect().height >= 44 && b.textContent.trim() === 'Plan')`));
   const cardLayout = await ev(`(() => [...document.querySelectorAll('#recipe-grid > article')].map((a) => {
-    const ratings = a.querySelector('.kk-rate-buttons').getBoundingClientRect();
+    const ratings = a.querySelector('.join').getBoundingClientRect();
     const plan = a.querySelector('[data-role="plan"]').getBoundingClientRect();
     const body = a.querySelector('.card-body');
     const style = getComputedStyle(body);
@@ -83,7 +83,7 @@ try {
   await click('[data-me="ed"]');
   await ev("window.__rfail = true; const set4 = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (window.__rfail && k === 'kk:ratings') throw new Error('full'); return set4.call(this, k, v); }; window.__fail = true;");
   await plan('example-5', 4);
-  await click(`${card('example-2')} .kk-rate-btn`);
+  await click(`${card('example-2')} [data-rating]`);
   await sleep(200);
   check('both the Week plan and the Ratings banner show together', (await visible('#week-unavailable')) && (await visible('#ratings-unavailable')));
   await ev('scrollTo(0, document.documentElement.scrollHeight)');

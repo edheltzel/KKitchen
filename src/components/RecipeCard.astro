@@ -17,7 +17,7 @@ const tags = confirmedTags(recipe);
 export const prerender = true;
 ---
 
-<article class="card kk-card overflow-hidden rounded-2xl border border-base-300 bg-kk-card shadow-sm" data-example hidden={startHidden || undefined}
+<article class="card card-border kk-card relative overflow-hidden border-base-300 bg-kk-card shadow-sm" data-example hidden={startHidden || undefined}
   data-id={recipe.id}
   data-name={recipe.name}
   data-ingredients={recipe.ingredients.join('|')}
@@ -26,14 +26,14 @@ export const prerender = true;
   data-diet={tags.join('|')}
   data-source-stated={recipe.glutenFreePerSource ? '' : undefined}
 >
-  <div class="relative">
-    <div class="kk-tile relative aspect-[4/3]" aria-hidden="true">
+  <figure class="relative">
+    <div class="kk-tile relative aspect-[4/3] w-full" aria-hidden="true">
       <span class="kk-tile-letter">{recipe.name.charAt(0)}</span>
       {recipe.photo && <img src={`/${recipe.photo}`} alt="" loading="lazy" decoding="async" class="kk-tile-photo" />}
     </div>
-    <span data-role="family-badge" hidden class="kk-fav-badge">★ Family favorite</span>
-  </div>
-  {isFixture && <span class="badge absolute right-2 top-2 border-0 bg-base-content font-bold text-base-100">Example</span>}
+    <span data-role="family-badge" hidden class="badge badge-primary absolute bottom-2 left-2 font-bold">★ Family favorite</span>
+  </figure>
+  {isFixture && <span class="badge badge-neutral absolute right-2 top-2 font-bold">Example</span>}
   <div class="card-body gap-1 p-3">
     <h2 class="card-title text-[15px] leading-tight"><a href={href} class="kk-card-link">{exampleTitle(recipe)}</a></h2>
     <p class="font-mono text-[13px] text-kk-muted">{cardTime(recipe)}{tags.length > 0 && ` · ${tags.join(', ')}`}</p>

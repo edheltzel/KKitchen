@@ -2,6 +2,7 @@
 import { env } from 'cloudflare:workers';
 import Base from '../../../layouts/Base.astro';
 import RecipeEditRows from '../../../components/RecipeEditRows.astro';
+import { backClass } from '../../../lib/ui';
 import { recipeEditVersion } from '../../../lib/recipe-edit';
 import { recipeHref } from '../../../lib/recipe-links';
 import { createRecipeStore } from '../../../lib/recipe-store';
@@ -17,7 +18,7 @@ const version = await recipeEditVersion(recipe);
 
 <Base title={`Edit ${recipe.name} · Kris's Kitchen`} active="recipes">
   <div class="flex items-center justify-between gap-2">
-    <a href={recipeHref(recipe.id)} class="kk-back">{recipe.name}</a>
+    <a href={recipeHref(recipe.id)} class={backClass}>{recipe.name}</a>
     <a href={recipeHref(recipe.id)} class="btn btn-ghost btn-circle size-11" aria-label="Close editor" title="Close">
       <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M5 5l10 10M15 5 5 15" /></svg>
     </a>
@@ -61,22 +62,36 @@ const version = await recipeEditVersion(recipe);
     <label class="grid gap-1">
       <span class="text-[13px] font-bold">{recipe.photo ? 'Photo, leave empty to keep this one' : 'Photo, optional'}</span>
       {recipe.photo && <img src={`/${recipe.photo}`} alt="" class="kk-form-photo" />}
-      <input name="photo" type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif" class="kk-file w-full" />
+      <input name="photo" type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif" class="file-input w-full" />
     </label>
-    <button class="btn btn-primary h-12 min-h-11 rounded-full">Save recipe</button>
+    <button class="btn btn-primary h-12 min-h-11 rounded-full in-data-[saving=on]:pointer-events-none in-data-[saving=on]:opacity-80"><span class="loading loading-spinner loading-sm hidden in-data-[saving=on]:inline-block" aria-hidden="true"></span>Save recipe</button>
     <a href={recipeHref(recipe.id)} class="btn btn-ghost h-12 min-h-11 rounded-full">Cancel</a>
-      <p class="kk-form-error" hidden role="alert"></p>
+    <p class="kk-form-error" hidden role="alert"></p>
   </form>
-  <button id="delete-recipe" type="button" data-id={recipe.id} data-name={recipe.name} class="btn btn-ghost mt-6 h-12 min-h-11 w-full rounded-full text-error">Delete recipe</button>
+  <button id="delete-recipe" type="button" data-id={recipe.id} data-name={recipe.name} class="btn btn-ghost mt-6 h-12 min-h-11 w-full rounded-full text-error" aria-haspopup="dialog">Delete recipe</button>
+  <dialog id="delete-sheet" class="modal modal-bottom sm:modal-middle" aria-labelledby="delete-title">
+    <div class="modal-box mx-auto max-w-md rounded-t-3xl bg-base-100 sm:rounded-box">
+      <h2 id="delete-title" class="text-xl font-extrabold">Delete {recipe.name}?</h2>
+      <p class="mt-2 text-kk-muted">It goes from Recipes, Favorites and the Week. This cannot be undone.</p>
+      <div class="mt-5 grid gap-2 pb-[env(safe-area-inset-bottom)]">
+        <button type="button" id="delete-confirm" class="btn btn-error h-12 rounded-full text-base">Delete recipe</button>
+        <form method="dialog"><button class="btn btn-block h-12 rounded-full text-base">Cancel</button></form>
+      </div>
+    </div>
+    <form method="dialog" class="modal-backdrop"><button aria-label="Close">close</button></form>
+  </dialog>
 </Base>
 
 <script>
+  import { tap } from '../../../scripts/haptic';
+
   const form = document.querySelector<HTMLFormElement>('.kk-form')!;
   const error = form.querySelector<HTMLElement>('.kk-form-error')!;
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     if (form.dataset.saving === 'on') return;
     form.dataset.saving = 'on';
+    tap();
     error.hidden = true;
     void fetch(form.action, { method: 'post', body: new FormData(form), redirect: 'manual' }).then(async (response) => {
       if (response.status === 303 || response.type === 'opaqueredirect') {
@@ -94,8 +109,14 @@ const version = await recipeEditVersion(recipe);
   });
 
   const remove = document.querySelector<HTMLButtonElement>('#delete-recipe')!;
+  const sheet = document.querySelector<HTMLDialogElement>('#delete-sheet')!;
+  const confirmDelete = document.querySelector<HTMLButtonElement>('#delete-confirm')!;
   remove.addEventListener('click', () => {
-    if (remove.disabled || !confirm(`Delete ${remove.dataset.name}? This cannot be undone.`)) return;
+    if (!remove.disabled) sheet.showModal();
+  });
+  confirmDelete.addEventListener('click', () => {
+    sheet.close();
+    tap();
     remove.disabled = true;
     error.hidden = true;
     void fetch(`/api/recipes?id=${encodeURIComponent(remove.dataset.id ?? '')}`, { method: 'delete' }).then(async (response) => {

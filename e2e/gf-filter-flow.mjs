@@ -25,7 +25,7 @@ export async function gfFlow(h, d) {
   await sleep(500);
   const box = await ev(`(() => { const c = document.querySelector(${JSON.stringify(CHIP)}); if (!c) return null; const r = c.getBoundingClientRect(), o = document.querySelector('#filter-tray [data-group="meal"]'); return { text: c.textContent.trim(), cls: c.className, h: r.height, w: r.width, inView: r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth, pressed: c.getAttribute('aria-pressed'), sameClassAsOthers: c.className === o.className, fieldsets: [c.parentElement.parentElement.querySelector('legend').textContent.trim()] }; })()`);
   check('the chip is in the Filters sheet, visible on screen, worded "Gluten-free per source"', box && box.text === LABEL && box.inView, JSON.stringify(box));
-  check('the chip is >= 44px tall and wide, uses the same classes as the other chips, starts unpressed', box && box.h >= 43.5 && box.w >= 43.5 && box.cls === 'kk-chip' && box.sameClassAsOthers && box.pressed === 'false', JSON.stringify(box));
+  check('the chip is >= 44px tall and wide, uses the same classes as the other chips, starts unpressed', box && box.h >= 43.5 && box.w >= 43.5 && box.cls === 'btn btn-soft btn-primary rounded-full' && box.sameClassAsOthers && box.pressed === 'false', JSON.stringify(box));
   check('the chip sits under its own "From the source" heading', box && box.fieldsets[0] === 'From the source', JSON.stringify(box?.fieldsets));
   const sheetText = await ev("document.querySelector('#filter-tray').textContent.replace(/\\s+/g, ' ')");
   check('no bare "Gluten-free" anywhere in the sheet (only the careful wording)', !/gluten-free(?! per source)/i.test(sheetText), sheetText.slice(0, 120));

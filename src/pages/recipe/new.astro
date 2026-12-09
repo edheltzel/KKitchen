@@ -1,6 +1,7 @@
 ---
 import Base from '../../layouts/Base.astro';
 import RecipeEditRows from '../../components/RecipeEditRows.astro';
+import { backClass } from '../../lib/ui';
 
 export const prerender = false;
 
@@ -9,7 +10,7 @@ const meals = ['breakfast', 'lunch', 'dinner', 'snack'];
 
 <Base title="New recipe · Kris's Kitchen" active="add">
   <div class="flex items-center justify-between gap-2">
-    <a href="/" class="kk-back">Recipes</a>
+    <a href="/" class={backClass}>Recipes</a>
     <a href="/" class="btn btn-ghost btn-circle size-11" aria-label="Close editor" title="Close">
       <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M5 5l10 10M15 5 5 15" /></svg>
     </a>
@@ -44,9 +45,9 @@ const meals = ['breakfast', 'lunch', 'dinner', 'snack'];
     </section>
     <label class="grid gap-1">
       <span class="text-[13px] font-bold">Photo, optional</span>
-      <input name="photo" type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif" class="kk-file w-full" />
+      <input name="photo" type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif" class="file-input w-full" />
     </label>
-    <button class="btn btn-primary h-12 min-h-11 rounded-full">Save recipe</button>
+    <button class="btn btn-primary h-12 min-h-11 rounded-full in-data-[saving=on]:pointer-events-none in-data-[saving=on]:opacity-80"><span class="loading loading-spinner loading-sm hidden in-data-[saving=on]:inline-block" aria-hidden="true"></span>Save recipe</button>
     <a href="/" class="btn btn-ghost h-12 min-h-11 rounded-full">Cancel</a>
   </form>
   <aside class="kk-preview">
@@ -59,6 +60,8 @@ const meals = ['breakfast', 'lunch', 'dinner', 'snack'];
 </Base>
 
 <script>
+  import { tap } from '../../scripts/haptic';
+
   const form = document.querySelector('form')!;
   const fill = (id: string, lines: string[]) => {
     const list = document.querySelector(id)!;
@@ -74,6 +77,13 @@ const meals = ['breakfast', 'lunch', 'dinner', 'snack'];
     fill('#preview-ingredients', String(data.get('ingredients') ?? '').split('\n'));
     fill('#preview-method', data.getAll('step:').map((step) => String(step).trim()));
   };
+  form.addEventListener('submit', () => {
+    form.dataset.saving = 'on';
+    tap();
+  });
+  addEventListener('pageshow', () => {
+    form.dataset.saving = '';
+  });
   form.addEventListener('input', preview);
   form.addEventListener('click', () => requestAnimationFrame(preview));
   form.addEventListener('pointerup', () => requestAnimationFrame(preview));

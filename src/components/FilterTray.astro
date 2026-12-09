@@ -1,6 +1,7 @@
 ---
 import { filterOptions, type ExampleRecipe } from '../data/examples';
 import { LIKED_OPTIONS } from '../scripts/ratings';
+import { chipClass } from '../lib/ui';
 
 interface Props { recipes: readonly ExampleRecipe[] }
 const { recipes } = Astro.props;
@@ -21,7 +22,7 @@ const groups = [
   <div class="modal-box mx-auto max-w-md rounded-t-3xl bg-base-100 p-0">
     <div class="flex items-center justify-between px-5 pt-4">
       <h2 id="filter-title" class="text-xl font-extrabold">Filters</h2>
-      <button type="button" id="clear-filters" class="min-h-11 min-w-11 px-2 text-[15px] font-bold text-kk-accent">Clear filters</button>
+      <button type="button" id="clear-filters" class="btn btn-ghost btn-primary rounded-full text-[15px]">Clear filters</button>
     </div>
     <p class="px-5 text-[13px] text-kk-muted">Meal and time: pick several to see any of them. Different groups all have to match.</p>
     {groups.map((g) => (
@@ -30,7 +31,7 @@ const groups = [
         {g.note && <p id={g.noteId} class="mb-2 text-[13px] text-kk-muted">{g.note}</p>}
         <div class="flex flex-wrap gap-2">
           {g.items.map((i) => (
-            <button type="button" class="kk-chip" aria-pressed="false" data-group={g.id} data-value={i.value}>{i.label}</button>
+            <button type="button" class={chipClass} aria-pressed="false" data-group={g.id} data-value={i.value}>{i.label}</button>
           ))}
         </div>
       </fieldset>

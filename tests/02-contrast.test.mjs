@@ -5,53 +5,44 @@ import { theme, contrast } from './helpers.mjs';
 const light = theme('kk-light');
 const dark = theme('kk-dark');
 const report = (label, ratio) => console.log(`  contrast ${ratio.toFixed(2)}:1  ${label}`);
+const atLeast = (label, fg, bg, min = 4.5) => {
+  const r = contrast(fg, bg);
+  report(`${label} ${fg} on ${bg}`, r);
+  assert.ok(r >= min, `${label} = ${r.toFixed(2)}`);
+};
 
-test('light: white button text on #B8421F fill >= 4.5', () => {
-  assert.equal(light['--color-primary'], '#B8421F');
-  assert.equal(light['--color-primary-content'], '#FFFFFF');
-  const r = contrast(light['--color-primary-content'], light['--color-primary']);
-  report('white on #B8421F', r);
-  assert.ok(r >= 4.5);
-});
-
-test('light: small accent text >= 4.5 on card (#F1EADD), paper (#FAF6EF) and white card', () => {
-  const accent = light['--kk-accent-text'];
-  assert.ok(accent, 'accent text token exists');
+test('light is the earlier cream and terracotta palette', () => {
   assert.equal(light['--color-base-100'], '#FAF6EF');
   assert.equal(light['--color-base-200'], '#F1EADD');
-  for (const [label, bg] of [
-    ['#F1EADD', light['--color-base-200']],
-    ['#FAF6EF', light['--color-base-100']],
-    ['card ' + light['--kk-card'], light['--kk-card']],
-  ]) {
-    const r = contrast(accent, bg);
-    report(`${accent} on ${label}`, r);
-    assert.ok(r >= 4.5);
-  }
+  assert.equal(light['--color-base-content'], '#3B2A20');
+  assert.equal(light['--color-primary'], '#B8421F');
+  assert.equal(light['--color-primary-content'], '#FFFFFF');
+  assert.equal(light['--kk-card'], '#FFFFFF');
+  assert.equal(light['--kk-accent-text'], '#A63A1A');
 });
 
-test('dark: accent #F08A57 >= 4.5 on #1E1713 and on card', () => {
-  assert.equal(dark['--color-primary'], '#F08A57');
-  assert.equal(dark['--kk-accent-text'], '#F08A57');
-  for (const [label, bg] of [
-    ['bg ' + dark['--color-base-100'], dark['--color-base-100']],
-    ['card ' + dark['--kk-card'], dark['--kk-card']],
-  ]) {
-    const r = contrast(dark['--kk-accent-text'], bg);
-    report(`#F08A57 on ${label}`, r);
-    assert.ok(r >= 4.5);
-  }
-  const r = contrast(dark['--color-primary-content'], dark['--color-primary']);
-  report('dark button text on #F08A57', r);
-  assert.ok(r >= 4.5);
+test('dark mirrors it: brown surfaces, cream text, light terracotta', () => {
+  assert.equal(dark['--color-base-100'], '#33251B');
+  assert.equal(dark['--color-base-200'], '#2A1F18');
+  assert.equal(dark['--color-base-content'], '#FAF6EF');
+  assert.equal(dark['--color-neutral'], '#FAF6EF');
+  assert.equal(dark['--color-primary'], '#EE8A5C');
 });
 
-test('muted text >= 4.5 on its backgrounds', () => {
-  for (const t of [light, dark]) {
-    for (const bg of [t['--color-base-100'], t['--kk-card']]) {
-      const r = contrast(t['--kk-muted'], bg);
-      report(`${t['--kk-muted']} muted on ${bg}`, r);
-      assert.ok(r >= 4.5);
+for (const [name, t] of [['light', light], ['dark', dark]]) {
+  test(`${name}: every theme text pair >= 4.5:1`, () => {
+    for (const bg of ['--color-base-100', '--color-base-200', '--kk-card']) {
+      atLeast(`${name} base-content on ${bg}`, t['--color-base-content'], t[bg]);
+      atLeast(`${name} accent text on ${bg}`, t['--kk-accent-text'], t[bg]);
+      atLeast(`${name} muted on ${bg}`, t['--kk-muted'], t[bg]);
     }
-  }
-});
+    for (const c of ['primary', 'secondary', 'accent', 'neutral', 'info', 'success', 'warning', 'error']) {
+      atLeast(`${name} ${c}-content on ${c}`, t[`--color-${c}-content`], t[`--color-${c}`]);
+    }
+    for (const c of ['primary', 'secondary', 'accent']) {
+      atLeast(`${name} ${c} as text on the page`, t[`--color-${c}`], t['--color-base-100']);
+    }
+    atLeast(`${name} banner text`, t['--kk-banner-text'], t['--kk-banner']);
+    atLeast(`${name} banner accent`, t['--kk-banner-accent'], t['--kk-banner']);
+  });
+}

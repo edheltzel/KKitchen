@@ -10,10 +10,10 @@ for (const [name, value] of Object.entries(liveRecipeHeaders)) Astro.response.he
 ---
 
 <Base title="Week · Kris's Kitchen" active="week">
-  <header class="flex items-baseline justify-between gap-3">
+  <header class="flex items-center justify-between gap-3">
     <h1 class="text-3xl font-extrabold tracking-tight">This week</h1>
     <p id="week-range" class="text-[13px] font-semibold text-kk-muted"></p>
-      <a id="week-prev" class="text-[13px] font-bold">Earlier</a>
+      <a id="week-prev" class="btn btn-ghost -mr-3 rounded-full px-3 text-[13px] text-kk-accent">Earlier</a>
   </header>
   {isFixture && <p class="mt-1 text-[13px] text-kk-muted">Example recipes only: placeholder content, not real recipes.</p>}
   <ul id="week-list" class="kk-week mt-3">
@@ -32,7 +32,7 @@ for (const [name, value] of Object.entries(liveRecipeHeaders)) Astro.response.he
       <ul class="mt-2 px-3">
         {recipes.map((recipe) => (
           <li>
-            <button type="button" class="kk-sheet-row" data-id={recipe.id} data-name={recipe.name}>
+            <button type="button" class="kk-sheet-row btn btn-ghost btn-block h-auto min-h-11 flex-col items-start gap-0 rounded-box px-3 py-2 text-left font-normal" data-id={recipe.id} data-name={recipe.name}>
               <span class="font-bold">{exampleTitle(recipe)}</span>
               <span class="kk-sheet-status text-[13px] text-kk-muted" data-role="where"></span>
             </button>
@@ -53,7 +53,8 @@ for (const [name, value] of Object.entries(liveRecipeHeaders)) Astro.response.he
       <button type="button" id="week-retry" class="btn btn-primary min-h-11 rounded-full px-5">Retry</button>
     </div>
   </div>
-  <div id="undo-bar" slot="replaces-tabs" role="status" hidden class="kk-undo-bar flex items-center justify-between gap-3">
+  <p id="undo-live" slot="replaces-tabs" class="sr-only" role="status"></p>
+  <div id="undo-bar" slot="replaces-tabs" hidden class="kk-undo-bar flex items-center justify-between gap-3">
     <p id="undo-text" class="text-[15px] font-bold"></p>
     <button type="button" id="undo-button" class="btn btn-primary min-h-11 rounded-full px-5">Undo</button>
   </div>

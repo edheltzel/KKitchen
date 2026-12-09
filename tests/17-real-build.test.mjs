@@ -214,7 +214,7 @@ test('the home page has exactly one Gluten-free per source chip, in the Filters 
   const home = page('index.html');
   const chips = home.match(/<button[^>]*data-group="source"[^>]*>[^<]*<\/button>/g) ?? [];
   assert.equal(chips.length, 1);
-  assert.match(chips[0], /^<button type="button" class="kk-chip" aria-pressed="false" data-group="source" data-value="stated">Gluten-free per source<\/button>$/);
+  assert.match(chips[0], /^<button type="button" class="btn btn-soft btn-primary rounded-full" aria-pressed="false" data-group="source" data-value="stated">Gluten-free per source<\/button>$/);
   assert.equal((home.match(/Gluten-free per source/g) ?? []).length, 1, 'the wording appears once on the page');
   assert.ok(!home.includes('>Gluten-free<') && !/"Gluten-free"/i.test(home) && !/aria-label="[^"]*gluten/i.test(home));
   assert.match(home, /<legend[^>]*>From the source<\/legend>/);

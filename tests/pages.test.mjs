@@ -13,7 +13,7 @@ for (const page of ['index.html', 'week/index.html', 'favorites/index.html']) {
     assert.match(html, /<link rel="manifest" href="\/manifest\.webmanifest"/);
     assert.match(html, /viewport-fit=cover/);
     assert.match(html, /name="theme-color" content="#FAF6EF" media="\(prefers-color-scheme: light\)"/);
-    assert.match(html, /name="theme-color" content="#1E1713" media="\(prefers-color-scheme: dark\)"/);
+    assert.match(html, /name="theme-color" content="#33251B" media="\(prefers-color-scheme: dark\)"/);
     assert.match(html, /<meta name="apple-mobile-web-app-title" content="Kris's"/);
   });
 }

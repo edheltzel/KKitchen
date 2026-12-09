@@ -25,12 +25,8 @@ for (const name of ['kk-light', 'kk-dark']) {
   });
 }
 
-test('chip styles use those same tokens (no new colours)', () => {
-  const chip = css.match(/\.kk-chip\s*\{[^}]*\}/)?.[0] ?? '';
-  const on = css.match(/\.kk-chip\[aria-pressed='true'\][^{]*\{[^}]*\}/)?.[0] ?? '';
-  assert.match(chip, /background:\s*var\(--kk-card\)/);
-  assert.match(chip, /color:\s*var\(--color-base-content\)/);
-  assert.match(on, /background:\s*var\(--color-primary\)/);
-  assert.match(on, /color:\s*var\(--color-primary-content\)/);
-  assert.ok(!/#[0-9a-f]{3,8}\b/i.test(chip + on), 'no hard-coded colours');
+test('chips are daisyUI soft primary buttons, so hover, focus and pressed come from daisyUI', () => {
+  const ui = read('src/lib/ui.ts');
+  assert.match(ui, /chipClass = 'btn btn-soft btn-primary rounded-full'/);
+  assert.ok(!/\.kk-chip\b/.test(css), 'no hand-rolled chip CSS');
 });

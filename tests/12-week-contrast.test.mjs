@@ -40,11 +40,9 @@ for (const name of ['kk-light', 'kk-dark']) {
 
 test('the week and plan rules take their colours from those tokens (no hard-coded colours)', () => {
   const rules = [...css.matchAll(/\.kk-(?:week|plan|sheet)[\w-]*[^{]*\{[^}]*\}/g)].map((m) => m[0]);
-  assert.ok(rules.length >= 15, `found ${rules.length} week/plan rules`);
+  assert.ok(rules.length >= 8, `found ${rules.length} week/plan rules`);
   for (const rule of rules) assert.ok(!/#[0-9a-f]{3,8}\b|rgba?\(/i.test(rule), `hard-coded colour in: ${rule.slice(0, 60)}`);
-  const remove = css.match(/^\.kk-week-remove\s*\{[^}]*\}/m)[0];
-  assert.match(remove, /border:[^;]*var\(--kk-accent-text\)/);
-  assert.match(remove, /color:\s*var\(--kk-accent-text\)/);
+  assert.match(read('src/scripts/week-page.ts'), /'kk-week-remove btn btn-circle btn-outline btn-primary'/);
   const reveal = css.match(/^\.kk-week-reveal\s*\{[^}]*\}/m)[0];
   assert.match(reveal, /background:\s*var\(--color-primary\)/);
   assert.match(reveal, /color:\s*var\(--color-primary-content\)/);
