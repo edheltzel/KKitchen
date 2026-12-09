@@ -25,7 +25,7 @@ x 2026-12-06 2026-12-06 Week columns keep a dinner name readable at desktop widt
 x 2026-12-06 2026-12-06 Back from the import offer leaves it, and a search keeps 2000 characters +kriskitchen
 x 2026-12-07 2026-12-07 The 30 min filter keeps a recipe of exactly 30 minutes; the failing test was run without KK_DATA=fixture +kriskitchen
 x 2026-12-08 2026-12-08 Commit the Access rollback, recipe delete and test updates (deployed 2026-12-08, uncommitted) +kriskitchen pr:https://github.com/edheltzel/KKitchen/pull/17
-2026-12-08 Commit and open the PR for feat/daisyui-ui (new UI, all pages) when Ed asks +kriskitchen note:/Users/ed/Developer/KrisKitchen/docs/plans/2026-12-08-new-ui.md
+x 2026-12-08 2026-12-08 Commit and open the PR for feat/daisyui-ui (new UI, all pages) when Ed asks +kriskitchen note:/Users/ed/Developer/KrisKitchen/docs/plans/2026-12-08-new-ui.md pr:https://github.com/edheltzel/KKitchen/pull/18
 x 2026-12-08 2026-12-08 New UI: Recipe page on daisyUI components +kriskitchen note:/Users/ed/Developer/KrisKitchen/docs/plans/2026-12-08-new-ui.md
 x 2026-12-08 2026-12-08 New UI: Recipe editor on daisyUI components +kriskitchen note:/Users/ed/Developer/KrisKitchen/docs/plans/2026-12-08-new-ui.md
 x 2026-12-08 2026-12-08 New UI: Week page on daisyUI (Undo bar as alert, Earlier link 44px) +kriskitchen note:/Users/ed/Developer/KrisKitchen/docs/plans/2026-12-08-new-ui.md
