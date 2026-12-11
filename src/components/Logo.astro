@@ -1,0 +1,9 @@
+---
+interface Props {
+  class?: string;
+}
+
+const { class: className } = Astro.props;
+---
+
+<span class:list={['text-3xl font-extrabold tracking-tight', className]}>Kris's Kitchen</span>

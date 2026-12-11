@@ -6,6 +6,7 @@ import FilterTray from '../components/FilterTray.astro';
 import PlanSheet from '../components/PlanSheet.astro';
 import Banners from '../components/Banners.astro';
 import MePicker from '../components/MePicker.astro';
+import Logo from '../components/Logo.astro';
 import UndoBar from '../components/UndoBar.astro';
 import { env } from 'cloudflare:workers';
 import { isFixture } from '../data/examples';
@@ -17,7 +18,7 @@ for (const [name, value] of Object.entries(liveRecipeHeaders)) Astro.response.he
 ---
 
 <Base active="recipes">
-  <h1 class="text-3xl font-extrabold tracking-tight">Kris's Kitchen</h1>
+  <h1><Logo /></h1>
   <p id="recipe-count" aria-live="polite" class="mt-1 text-[14px] font-semibold text-kk-accent">{count} recipes</p>
   {isFixture && <p class="mt-1 text-[13px] text-kk-muted">Example recipes only: placeholder content, not real recipes.</p>}
   <MePicker />
