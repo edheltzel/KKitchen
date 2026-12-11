@@ -29,6 +29,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     const form = await request.formData();
     const text = (name: string) => String(form.get(name) ?? '');
     const editing = form.has('version');
+    const draft = form.has('draft');
     const store = createRecipeStore(bucket);
     const id = editing || text('id') || !text('name').trim()
       ? text('id')
@@ -39,12 +40,12 @@ export const POST: APIRoute = async ({ request, locals }) => {
     const existing = catalog.find(({ recipe }) => recipe.id === id)?.recipe;
     if (!existing && editing) throw new RecipeRejected('This recipe is no longer available to edit.');
     if (existing && !editing) throw new RecipeRejected('A recipe already uses this ID. Please choose a different ID.');
-    const input = { id, name: text('name'), minutes: Number(text('minutes')) || 0, meal: text('meal'), photo: await photoOf(form.get('photo')) };
+    const input = { id, name: text('name'), minutes: Number(text('minutes')) || 0, meal: text('meal'), photo: await photoOf(form.get('photo')), draft };
     const recipe = await store.save(existing
       ? { ...input, previous: existing, ...await readRecipeEdit(existing, form) }
       : { ...input, ingredients: text('ingredients'), method: form.has('method') ? text('method') : stepsText(form) }, etag);
       await ensureRecipe(env.DB, recipe.id);
-    const location = savedRecipeLink(catalog, recipe.id);
+    const location = draft ? '/recipe/new/#drafts' : savedRecipeLink(catalog, recipe.id);
     return new Response(null, { status: 303, headers: { location } });
   } catch (error) {
     if (error instanceof RecipeRejected) return new Response(error.message, { status: 422 });

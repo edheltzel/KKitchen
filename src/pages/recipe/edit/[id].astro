@@ -3,7 +3,7 @@ import { env } from 'cloudflare:workers';
 import Base from '../../../layouts/Base.astro';
 import RecipeEditRows from '../../../components/RecipeEditRows.astro';
 import { backClass } from '../../../lib/ui';
-import { recipeEditVersion } from '../../../lib/recipe-edit';
+import { editGroups, recipeEditVersion } from '../../../lib/recipe-edit';
 import { recipeHref } from '../../../lib/recipe-links';
 import { createRecipeStore } from '../../../lib/recipe-store';
 
@@ -14,16 +14,20 @@ const store = createRecipeStore(env.RECIPES);
 const recipe = (await store.list()).find((item) => item.id === Astro.params.id);
 if (!recipe) return new Response(null, { status: 404 });
 const version = await recipeEditVersion(recipe);
+const draft = recipe.approved !== true;
+const leave = draft ? '/recipe/new/#drafts' : recipeHref(recipe.id);
+const blank = [{ key: '', text: '' }];
+const steps = recipe.steps.map((step, index) => ({ key: String(index), text: step.text }));
 ---
 
-<Base title={`Edit ${recipe.name} · Kris's Kitchen`} active="recipes">
+<Base title={`Edit ${recipe.name} · Kris's Kitchen`} active={draft ? 'add' : 'recipes'}>
   <div class="flex items-center justify-between gap-2">
-    <a href={recipeHref(recipe.id)} class={backClass}>{recipe.name}</a>
-    <a href={recipeHref(recipe.id)} class="btn btn-ghost btn-circle size-11" aria-label="Close editor" title="Close">
+    <a href={leave} class={backClass}>{draft ? 'Drafts' : recipe.name}</a>
+    <a href={leave} class="btn btn-ghost btn-circle size-11" aria-label="Close editor" title="Close">
       <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M5 5l10 10M15 5 5 15" /></svg>
     </a>
   </div>
-  <h1 class="mt-1 text-3xl font-extrabold tracking-tight">Edit recipe</h1>
+  <h1 class="mt-1 text-3xl font-extrabold tracking-tight">{draft ? 'Edit draft' : 'Edit recipe'}</h1>
   <form method="post" action="/api/recipes" enctype="multipart/form-data" class="kk-form mt-4 grid gap-4">
     <input type="hidden" name="id" value={recipe.id} />
     <input type="hidden" name="version" value={version} />
@@ -47,16 +51,16 @@ const version = await recipeEditVersion(recipe);
     <div class="grid items-start gap-6 md:grid-cols-2 md:gap-8">
       <section aria-labelledby="edit-ingredients" class="grid min-w-0 gap-3">
         <h2 id="edit-ingredients" class="text-xl font-extrabold">Ingredients</h2>
-        {recipe.groups.map((group, index) => (
+        {editGroups(recipe).map((group, index) => (
           <fieldset class="min-w-0">
             {group.title && <legend class="mb-2 text-[13px] font-bold">{group.title}</legend>}
-            <RecipeEditRows prefix={`ingredient-${index}:`} kind="ingredient" rows={group.items.map((item) => ({ key: item.id, text: item.text }))} />
+            <RecipeEditRows prefix={`ingredient-${index}:`} kind="ingredient" rows={group.items.length ? group.items.map((item) => ({ key: item.id, text: item.text })) : blank} />
           </fieldset>
         ))}
       </section>
       <section aria-labelledby="edit-method" class="grid min-w-0 gap-3">
         <h2 id="edit-method" class="text-xl font-extrabold">Method</h2>
-        <RecipeEditRows prefix="step:" kind="step" rows={recipe.steps.map((step, index) => ({ key: String(index), text: step.text }))} />
+        <RecipeEditRows prefix="step:" kind="step" rows={steps.length ? steps : blank} />
       </section>
     </div>
     <label class="grid gap-1">
@@ -64,15 +68,16 @@ const version = await recipeEditVersion(recipe);
       {recipe.photo && <img src={`/${recipe.photo}`} alt="" class="kk-form-photo" />}
       <input name="photo" type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif" class="file-input w-full" />
     </label>
-    <button class="btn btn-primary h-12 min-h-11 rounded-full in-data-[saving=on]:pointer-events-none in-data-[saving=on]:opacity-80"><span class="loading loading-spinner loading-sm hidden in-data-[saving=on]:inline-block" aria-hidden="true"></span>Save recipe</button>
-    <a href={recipeHref(recipe.id)} class="btn btn-ghost h-12 min-h-11 rounded-full">Cancel</a>
+    <button class="btn btn-primary h-12 min-h-11 rounded-full in-data-[saving=on]:pointer-events-none in-data-[saving=on]:opacity-80"><span class="loading loading-spinner loading-sm hidden in-data-[saving=on]:inline-block" aria-hidden="true"></span>{draft ? 'Publish recipe' : 'Save recipe'}</button>
+    {draft && <button name="draft" value="1" formnovalidate class="btn btn-outline h-12 min-h-11 rounded-full in-data-[saving=on]:pointer-events-none">Save draft</button>}
+    <a href={leave} class="btn btn-ghost h-12 min-h-11 rounded-full">Cancel</a>
     <p class="kk-form-error" hidden role="alert"></p>
   </form>
-  <button id="delete-recipe" type="button" data-id={recipe.id} data-name={recipe.name} class="btn btn-ghost mt-6 h-12 min-h-11 w-full rounded-full text-error" aria-haspopup="dialog">Delete recipe</button>
+  <button id="delete-recipe" type="button" data-id={recipe.id} data-name={recipe.name} class="btn btn-ghost mt-6 h-12 min-h-11 w-full rounded-full text-error" aria-haspopup="dialog">{draft ? 'Delete draft' : 'Delete recipe'}</button>
   <dialog id="delete-sheet" class="modal modal-bottom sm:modal-middle" aria-labelledby="delete-title">
     <div class="modal-box mx-auto max-w-md rounded-t-3xl bg-base-100 sm:rounded-box">
       <h2 id="delete-title" class="text-xl font-extrabold">Delete {recipe.name}?</h2>
-      <p class="mt-2 text-kk-muted">It goes from Recipes, Favorites and the Week. This cannot be undone.</p>
+      <p class="mt-2 text-kk-muted">{draft ? 'The draft goes for good. This cannot be undone.' : 'It goes from Recipes, Favorites and the Week. This cannot be undone.'}</p>
       <div class="mt-5 grid gap-2 pb-[env(safe-area-inset-bottom)]">
         <button type="button" id="delete-confirm" class="btn btn-error h-12 rounded-full text-base">Delete recipe</button>
         <form method="dialog"><button class="btn btn-block h-12 rounded-full text-base">Cancel</button></form>
@@ -90,10 +95,15 @@ const version = await recipeEditVersion(recipe);
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     if (form.dataset.saving === 'on') return;
+    const name = form.querySelector<HTMLInputElement>('[name="name"]')!;
+    if (!name.checkValidity()) {
+      name.reportValidity();
+      return;
+    }
     form.dataset.saving = 'on';
     tap();
     error.hidden = true;
-    void fetch(form.action, { method: 'post', body: new FormData(form), redirect: 'manual' }).then(async (response) => {
+    void fetch(form.action, { method: 'post', body: new FormData(form, event.submitter), redirect: 'manual' }).then(async (response) => {
       if (response.status === 303 || response.type === 'opaqueredirect') {
         location.assign(response.headers.get('location') ?? form.querySelector<HTMLAnchorElement>('.kk-back')!.href);
         return;

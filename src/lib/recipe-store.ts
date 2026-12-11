@@ -12,6 +12,7 @@ export type RecipeInput = {
   minutes: number;
   meal: string;
   photo?: PhotoUpload;
+  draft?: boolean;
 } & ({ ingredients: string; method: string; previous?: never } | (RecipeStructure & { previous: ExampleRecipe }));
 
 export interface PhotoUpload {
@@ -70,8 +71,8 @@ export const checkRecipe = (input: RecipeInput): ExampleRecipe => {
   const prep = Math.min(previous?.prep ?? 0, input.minutes);
   const { groups, steps } = input.previous ? input : newStructure(input.ingredients, input.method);
   const ingredients = groups.flatMap((group) => group.items.map((item) => item.text));
-  if (ingredients.length === 0) throw new RecipeRejected('A recipe needs at least one ingredient.');
-  if (steps.length === 0) throw new RecipeRejected('A recipe needs at least one step.');
+  if (!input.draft && ingredients.length === 0) throw new RecipeRejected('A recipe needs at least one ingredient.');
+  if (!input.draft && steps.length === 0) throw new RecipeRejected('A recipe needs at least one step.');
   return {
     ...(previous ?? {}),
     id: input.id,
@@ -85,7 +86,7 @@ export const checkRecipe = (input: RecipeInput): ExampleRecipe => {
     groups,
     steps,
     tags: previous?.tags ?? [],
-    approved: true,
+    approved: !input.draft,
   };
 };
 

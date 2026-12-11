@@ -7,6 +7,8 @@ export const recipeEditVersion = async (recipe: ExampleRecipe): Promise<string> 
   return btoa(String.fromCharCode(...new Uint8Array(digest)));
 };
 
+export const editGroups = (recipe: ExampleRecipe): ExampleRecipe['groups'] => (recipe.groups.length ? recipe.groups : [{ items: [] }]);
+
 function readRows<T extends { text: string }>(
   form: FormData, prefix: string, remaining: Map<string, T>, toRow: (text: string, old?: T) => T,
 ): T[] {
@@ -29,7 +31,7 @@ export async function readRecipeEdit(recipe: ExampleRecipe, form: FormData): Pro
   if (form.get('version') !== await recipeEditVersion(recipe)) {
     throw new RecipeRejected('This recipe changed since you opened it. Reopen the editor and try again.');
   }
-  const groups = recipe.groups.map((group, index) => ({
+  const groups = editGroups(recipe).map((group, index) => ({
     ...group,
     items: readRows(form, `ingredient-${index}:`, new Map(group.items.map((item) => [item.id, item])), (text, old) => ({
       // Deleted ingredients can still have saved checks, so never reuse their IDs.
