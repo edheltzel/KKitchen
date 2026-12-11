@@ -55,7 +55,7 @@ test('saving a new recipe makes it available to read back', async () => {
   assert.equal(read.approved, true);
 });
 
-const icon = await readFile(new URL('../public/favicon.ico', import.meta.url));
+const icon = await readFile(new URL('../public/apple-touch-icon.png', import.meta.url));
 const photo = { type: 'image/png', size: icon.byteLength, data: Uint8Array.from(icon).buffer };
 
 test('a recipe saved with a photo stores the photo under photos/ and the list still reads only recipes', async () => {
