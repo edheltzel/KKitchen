@@ -16,9 +16,13 @@ export function applyTheme(choice: ThemeChoice, root: HTMLElement = document.doc
   }
 }
 
+let revealing = false;
+let wanted: ThemeChoice = 'auto';
+
 function revealTheme(choice: ThemeChoice, from: Element | null): void {
+  wanted = choice;
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (still || !document.startViewTransition || !from) {
+  if (still || revealing || !document.startViewTransition || !from) {
     applyTheme(choice);
     return;
   }
@@ -26,7 +30,11 @@ function revealTheme(choice: ThemeChoice, from: Element | null): void {
   const x = box.left + box.width / 2;
   const y = box.top + box.height / 2;
   const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
-  const transition = document.startViewTransition(() => applyTheme(choice));
+  const transition = document.startViewTransition(() => applyTheme(wanted));
+  revealing = true;
+  transition.finished.finally(() => {
+    revealing = false;
+  });
   transition.ready
     .then(() => {
       document.documentElement.animate(
@@ -47,6 +55,13 @@ export function mountThemePicker(picker: HTMLDetailsElement): void {
   document.addEventListener('click', (event) => {
     if (picker.open && !picker.contains(event.target as Node)) picker.open = false;
   });
+  picker.addEventListener('click', (event) => {
+    if (event.detail === 0 || !(event.target as Element).closest('label')) return;
+    setTimeout(() => {
+      picker.open = false;
+      picker.querySelector('summary')?.focus({ preventScroll: true });
+    });
+  });
   picker.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && picker.open) {
       picker.open = false;
@@ -64,7 +79,6 @@ export function mountThemePicker(picker: HTMLDetailsElement): void {
         if (choice === 'auto') storage.removeItem(THEME_KEY);
         else storage.setItem(THEME_KEY, choice);
       } catch {}
-      picker.open = false;
       revealTheme(choice, picker.querySelector('summary'));
       show(choice);
     });
