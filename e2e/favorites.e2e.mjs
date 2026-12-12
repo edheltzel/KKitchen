@@ -4,7 +4,7 @@
 import { startHarness } from './harness.mjs';
 
 const h = await startHarness();
-const { ev, check, goto, text, visible, click, sleep } = h;
+const { ev, check, goto, text, visible, click, choose, sleep } = h;
 const card = (id) => `article[data-id="${id}"]`;
 const loved = (id) => `${card(id)} [data-rating="loved"]`;
 const shown = () => ev("[...document.querySelectorAll('#recipe-grid article')].filter((a) => !a.hidden).map((a) => a.dataset.id)");
@@ -12,9 +12,9 @@ const shown = () => ev("[...document.querySelectorAll('#recipe-grid article')].f
 /** Rate one recipe Loved it as Ed, then as Kristina, on the Recipes page. */
 const loveBoth = async (id) => {
   await goto('/');
-  await click('[data-me="ed"]');
+  await choose('[data-me]', 'ed');
   await click(loved(id));
-  await click('[data-me="kristina"]');
+  await choose('[data-me]', 'kristina');
   await click(loved(id));
   await sleep(150);
 };
@@ -35,7 +35,7 @@ try {
   check('a recipe only one person loved stays hidden', !(await visible(card('example-2'))));
 
   await goto('/');
-  await click('[data-me="kristina"]');
+  await choose('[data-me]', 'kristina');
   await click(loved('example-1'));
   await sleep(150);
   await goto('/favorites/');

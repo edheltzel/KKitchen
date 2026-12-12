@@ -3,7 +3,7 @@
 import { startHarness, PHONE_HEIGHT } from './harness.mjs';
 
 const h = await startHarness();
-const { ev, check, goto, text, visible, click, sleep, rect } = h;
+const { ev, check, goto, text, visible, click, choose, sleep, rect } = h;
 const TUE = '2026-10-27', THU = '2026-10-29';
 const saved = async () => JSON.parse((await ev("localStorage.getItem('kk:week-plan')")) ?? 'null');
 const card = (id) => `#recipe-grid [data-id="${id}"]`;
@@ -80,7 +80,7 @@ try {
   check('Retry saves the waiting change and the banner goes', !(await visible('#week-unavailable')) && (await saved()).entries['2026-10-31'].recipeId === 'example-4' && (await status('example-4')) === 'On Sat', await status('example-4'));
 
   // both banners at once (storage blocked for ratings and the week plan): the stack must not cover the last card
-  await click('[data-me="ed"]');
+  await choose('[data-me]', 'ed');
   await ev("window.__rfail = true; const set4 = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (window.__rfail && k === 'kk:ratings') throw new Error('full'); return set4.call(this, k, v); }; window.__fail = true;");
   await plan('example-5', 4);
   await click(`${card('example-2')} [data-rating]`);

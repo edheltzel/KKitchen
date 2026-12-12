@@ -5,7 +5,7 @@ import { startHarness, PHONE_WIDTH, PHONE_HEIGHT } from './harness.mjs';
 import { hasRatingChoices, ratingButtonsFit, readRatingGroups } from './rating-buttons.mjs';
 
 const h = await startHarness();
-const { ev, check, goto, text, visible, click, sleep, rect, waitFor, send } = h;
+const { ev, check, goto, text, visible, click, choose, sleep, rect, waitFor, send } = h;
 const ticksSaved = async () => JSON.parse((await ev("localStorage.getItem('kk:ticks')")) ?? 'null');
 const ticked = () => ev("[...document.querySelectorAll('input[data-item]')].filter((b) => b.checked).map((b) => b.dataset.item)");
 const tick = (item) => click(`input[data-item="${item}"]`);
@@ -138,18 +138,18 @@ try {
   check('rating with nobody picked opens the in-place picker below the ratings and Plan without scrolling',
     (await visible('#me-inline')) && inline.scroll <= 40 && inline.gap >= 0 && inline.gap < 24 && inline.bottom < inline.height, JSON.stringify(inline));
   check('and saves nothing', (await ev("localStorage.getItem('kk:ratings')")) === null);
-  check('the in-place picker names both people and its buttons are 44px tall', (await ev("[...document.querySelectorAll('#me-inline button[data-me]')].map((b) => b.textContent.trim()).join('|')")) === "I'm Ed|I'm Kristina" && (await ev("[...document.querySelectorAll('#me-inline button[data-me]')].every((b) => b.getBoundingClientRect().height >= 44)")));
-  await click('#me-inline [data-me="ed"]');
+  check('the in-place picker names both people and its select is 44px tall', (await ev("[...document.querySelectorAll('#me-inline select[data-me] option:not([disabled])')].map((o) => o.textContent.trim()).join('|')")) === 'Ed|Kristina' && (await ev("document.querySelector('#me-inline select[data-me]').getBoundingClientRect().height >= 43.5")));
+  await choose('#me-inline [data-me]', 'ed');
   check('picking Ed closes the in-place row and saves nothing yet (tap the rating again)', !(await visible('#me-inline')) && (await ev("localStorage.getItem('kk:ratings')")) === null && (await ev('scrollY')) <= 40);
   await click('[data-rating="loved"]');
   check('the second tap rates as Ed', (await text('p[data-person="ed"]')) === 'Ed: Loved it');
   await ev("localStorage.clear()");
   await reload();
-  await click('[data-me="ed"]');
+  await choose('[data-me]', 'ed');
   await click('[data-rating="loved"]');
   check('Ed rates Loved it: status line and pressed button', (await text('p[data-person="ed"]')) === 'Ed: Loved it' && (await ev("document.querySelector('[data-rating=\"loved\"]').getAttribute('aria-pressed')")) === 'true');
   check('no Family favorite with one person', !(await visible('[data-role="family-badge"]')));
-  await click('[data-me="kristina"]');
+  await choose('[data-me]', 'kristina');
   await click('[data-rating="loved"]');
   check('both loved: derived Family favorite badge', await visible('[data-role="family-badge"]'));
   await goto('/');

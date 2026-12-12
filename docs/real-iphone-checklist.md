@@ -3,10 +3,10 @@
 Things headless Chrome cannot prove. Check these on a real iPhone (Safari and the installed home-screen app).
 
 - [ ] Tray open with the keyboard up: tapping Filters hides the keyboard, the sheet slides up, and Done is reachable without scrolling.
-- [ ] Ratings survive close and reopen in the home-screen app: pick "I'm Ed", rate a recipe, swipe the app away, reopen, and the rating and the "I'm Ed" choice are still there.
-- [ ] Rating buttons and the "I'm Ed / I'm Kristina" picker are easy to hit with a thumb (44pt feel), and the Undo bar sits clear of the keyboard-lifted search bar.
+- [ ] Ratings survive close and reopen in the home-screen app: pick Ed under "Rating as", rate a recipe, swipe the app away, reopen, and the rating and the Ed choice are still there.
+- [ ] Rating buttons and the "Rating as" picker are easy to hit with a thumb (44pt feel), and the Undo bar sits clear of the keyboard-lifted search bar.
 - [ ] Two-phone edit check (Ed rates on one phone, Kristina on the other, quick edits on both, nothing lost): only provable once the real shared store exists. The local stand-in keeps ratings on one phone only, so skip this until then.
-- [ ] Separate storage on iPhone: Safari and the home-screen app keep separate storage, so pick "I'm Ed" (or "I'm Kristina") again after installing the app. Safari ratings won't appear in the app. With the shared store only the picker repeats, because the ratings live on the server.
+- [ ] Separate storage on iPhone: Safari and the home-screen app keep separate storage, so pick Ed (or Kristina) under "Rating as" again after installing the app. Safari ratings won't appear in the app. With the shared store only the picker repeats, because the ratings live on the server.
 - [ ] Week plan, swipe on a real phone: swipe left on a dinner. A half swipe rests open on a red Remove, a long swipe says "Release to remove" and removes when you lift your finger, and swiping up and down still scrolls the page. The outlined Remove button works too.
 - [ ] Week plan, the Undo bar replaces the tab bar: after Remove, "Took X off Day" sits exactly where the tab bar was (same height, clear of the home indicator), the Week tab stays active when the tab bar returns, and it returns after Undo or 10 seconds.
 - [ ] Week plan, planned dinners survive close and reopen: plan two dinners, swipe the home-screen app away, reopen, and both are still on their days. A removed dinner stays removed.

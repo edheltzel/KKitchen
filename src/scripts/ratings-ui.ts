@@ -1,4 +1,4 @@
-// The ratings buttons, "I'm Ed / I'm Kristina" picker, status lines, Family favorite badge, the
+// The ratings buttons, "Rating as" Ed / Kristina picker, status lines, Family favorite badge, the
 // "Ratings unavailable" banner and the Undo offer, for any page whose cards look like RatingBlock.astro.
 // Shared by the Recipes grid and the recipe page. Everything drawn is a fixed label or a value from a fixed
 // list, set through textContent. The behaviour itself lives in ratings-controller.ts (no DOM, tested there).
@@ -46,7 +46,7 @@ export function mountRatings({
   /** When given, a rating tap with nobody picked opens this Ed / Kristina row in place, instead of scrolling to the bottom picker. */
   inlinePicker?: HTMLElement;
 }) {
-  const meButtons = [...document.querySelectorAll<HTMLButtonElement>('button[data-me]')];
+  const meSelects = [...document.querySelectorAll<HTMLSelectElement>('select[data-me]')];
   const meHint = $('#me-hint');
   const unavailableBar = $('#ratings-unavailable');
   const cards = elements.map((el) => ({
@@ -112,7 +112,7 @@ export function mountRatings({
       }
       card.badge.hidden = !(ratings && isFamilyFavorite(ratings, card.id));
     }
-    for (const button of meButtons) button.setAttribute('aria-pressed', String(button.dataset.me === me));
+    for (const select of meSelects) select.value = me ?? '';
     meHint.hidden = me !== null;
     if (me !== null && inlinePicker) inlinePicker.hidden = true;
     if (me !== null) meHint.dataset.nudge = 'off';
@@ -128,13 +128,13 @@ export function mountRatings({
       // In place: the row opens right under the buttons, nothing scrolls unless it would be cut off, and there is no card to return to.
       inlinePicker.hidden = false;
       inlinePicker.scrollIntoView({ block: 'nearest' });
-      inlinePicker.querySelector<HTMLButtonElement>('button[data-me]')?.focus({ preventScroll: true });
+      inlinePicker.querySelector<HTMLSelectElement>('select[data-me]')?.focus({ preventScroll: true });
       return;
     }
     tappedCard = card;
     meHint.dataset.nudge = 'on';
     $('#me-picker').scrollIntoView({ block: 'center' });
-    meButtons[0]?.focus({ preventScroll: true });
+    meSelects[0]?.focus({ preventScroll: true });
   }
 
   root.addEventListener('click', (event) => {
@@ -146,9 +146,11 @@ export function mountRatings({
     tap();
     void controller.tap(id, button.dataset.rating as Rating);
   });
-  for (const button of meButtons) {
-    button.addEventListener('click', () => {
-      controller.setMe(button.dataset.me as Person);
+  for (const select of meSelects) {
+    select.addEventListener('change', () => {
+      const person = knownPerson(select.value);
+      if (!person) return;
+      controller.setMe(person);
       if (tappedCard?.isConnected && !tappedCard.hidden) tappedCard.scrollIntoView({ block: 'center' }); // back to where they were
       tappedCard = null;
     });
