@@ -52,4 +52,4 @@ for (const { id, number, created_on } of old) {
   await api(`/workers/workers/${worker}/versions/${id}`, 'DELETE');
   console.log(`removed #${number} ${id} from ${created_on}`);
 }
-if (dryRun && old.length) console.log('Preview only. Run npm run prune-versions -- --apply to remove them.');
+if (dryRun && old.length) console.log(`Preview only. Run npm run prune-versions -- --apply --keep ${keep} to remove them.`);
