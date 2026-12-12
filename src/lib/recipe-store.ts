@@ -105,6 +105,7 @@ export interface RecipeBucket {
 }
 
 const REMOVED = 'deleted/';
+const TOMBSTONE = '';
 
 const bucketKeys = async (bucket: RecipeBucket): Promise<string[]> => {
   const keys: string[] = [];
@@ -138,6 +139,10 @@ export const listRecipeCatalog = async (bucket: RecipeBucket, { skipUnreadable =
     const file = await bucket.get(key);
     if (!file) continue;
     const text = await file.text();
+    if (text === TOMBSTONE) {
+      catalog.delete(key.slice(0, -'.md'.length));
+      continue;
+    }
     try {
       const recipe = recipeFromFile(text);
       catalog.set(recipe.id, { recipe, saved: true });
@@ -158,8 +163,10 @@ export const createRecipeStore = (bucket: RecipeBucket) => ({
   catalog: () => listRecipeCatalog(bucket),
   async takenIds(): Promise<Set<string>> {
     const live = (await listRecipeCatalog(bucket)).map(({ recipe }) => recipe.id);
-    const removed = (await bucketKeys(bucket)).filter((key) => key.startsWith(REMOVED)).map((key) => key.slice(REMOVED.length));
-    return new Set([...live, ...removed]);
+    const keys = await bucketKeys(bucket);
+    const removed = keys.filter((key) => key.startsWith(REMOVED)).map((key) => key.slice(REMOVED.length));
+    const files = keys.filter((key) => key.endsWith('.md')).map((key) => key.slice(0, -'.md'.length));
+    return new Set([...live, ...removed, ...files]);
   },
   async list(): Promise<ExampleRecipe[]> {
     return (await listRecipeCatalog(bucket)).map(({ recipe }) => recipe);
@@ -180,12 +187,16 @@ export const createRecipeStore = (bucket: RecipeBucket) => ({
     }
     return recipe;
   },
-    async remove(id: string): Promise<void> {
+  async remove(id: string, etag?: string): Promise<void> {
+    const held = etag ?? (await bucket.head(`${id}.md`))?.etag;
     const entry = (await listRecipeCatalog(bucket)).find(({ recipe }) => recipe.id === id);
     if (!entry) throw new RecipeRejected('This recipe is already gone.');
+    const onlyIf = held === undefined ? { etagDoesNotMatch: '*' } : { etagMatches: held };
+    if ((await bucket.put(`${id}.md`, TOMBSTONE, { onlyIf })) === null) {
+      throw new RecipeRejected('This recipe changed since you opened it. Reopen the editor and try again.');
+    }
     await bucket.put(`${REMOVED}${id}`, '');
     if (!entry.saved) return;
-    await bucket.delete(`${id}.md`);
     const photo = entry.recipe.photo;
     if (photo?.startsWith(`photos/${id}-`) && PHOTO_KEY.test(photo)) await bucket.delete(photo);
   },

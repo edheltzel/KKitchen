@@ -241,3 +241,22 @@ test('a deleted recipe keeps its ID reserved', async () => {
   await store.remove(soup.id);
   assert.ok((await store.takenIds()).has(soup.id));
 });
+
+test('a delete loses to a save that landed after the editor read it', async () => {
+  const bucket = memoryBucket();
+  const store = createRecipeStore(bucket);
+  await store.save(soup);
+  const { etag } = await bucket.head(`${soup.id}.md`);
+  const [previous] = (await store.list()).filter((recipe) => recipe.id === soup.id);
+  await store.save({ ...soup, previous, groups: previous.groups, steps: previous.steps, name: 'Tomato soup, better' }, etag);
+  await assert.rejects(store.remove(soup.id, etag), /changed since you opened it/);
+  assert.equal((await store.list()).find((recipe) => recipe.id === soup.id)?.name, 'Tomato soup, better');
+});
+
+test('a deleted ID cannot be claimed by a save that checked before the delete', async () => {
+  const store = createRecipeStore(memoryBucket());
+  await store.save(soup);
+  await store.remove(soup.id);
+  assert.equal((await store.list()).some((recipe) => recipe.id === soup.id), false);
+  await assert.rejects(store.save(soup), /already uses this ID/);
+});
