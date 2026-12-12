@@ -2,8 +2,8 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 
-const { values } = parseArgs({ options: { 'dry-run': { type: 'boolean', default: false }, keep: { type: 'string', default: '5' } } });
-const dryRun = values['dry-run'];
+const { values } = parseArgs({ options: { apply: { type: 'boolean', default: false }, keep: { type: 'string', default: '5' } } });
+const dryRun = !values.apply;
 const keep = Number(values.keep);
 if (!Number.isInteger(keep) || keep < 1) throw new Error('--keep needs a whole number of at least 1.');
 
@@ -18,8 +18,15 @@ const account = process.env.CLOUDFLARE_ACCOUNT_ID ?? (() => {
 
 const api = async (path, method = 'GET') => {
   const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}${path}`, { method, headers: { Authorization: `Bearer ${token}` } });
-  const body = await response.json();
-  if (!response.ok || !body.success) throw new Error(`${method} ${path} failed: ${response.status} ${JSON.stringify(body.errors)}`);
+  const text = await response.text();
+  const body = (() => {
+    try {
+      return JSON.parse(text);
+    } catch {
+      return null;
+    }
+  })();
+  if (!response.ok || !body?.success) throw new Error(`${method} ${path} failed: ${response.status} ${body ? JSON.stringify(body.errors) : text.slice(0, 200)}`);
   return body;
 };
 
@@ -45,3 +52,4 @@ for (const { id, number, created_on } of old) {
   await api(`/workers/workers/${worker}/versions/${id}`, 'DELETE');
   console.log(`removed #${number} ${id} from ${created_on}`);
 }
+if (dryRun && old.length) console.log('Preview only. Run npm run prune-versions -- --apply to remove them.');
