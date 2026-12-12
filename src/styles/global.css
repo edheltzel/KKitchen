@@ -4,6 +4,7 @@
   exclude: alert, diff, filter, hero, indicator, label, link, list, progress, range, rating, stack, status, steps;
 }
 @source not "../../docs";
+@source not "../../.worktrees";
 
 @plugin "daisyui/theme" {
   name: "kk-light";
