@@ -9,6 +9,7 @@ export default defineConfig({
   // The tests and the e2e harness read the built pages from dist/, where a static build writes them.
   build: { client: './' },
   adapter: cloudflare(),
+  server: { allowedHosts: ['.ts.net'] },
   // Offline tests serve static HTML without a Worker or shared storage.
   integrations: process.env.KK_DATA === 'fixture' ? [{
     name: 'fixture-pages',
