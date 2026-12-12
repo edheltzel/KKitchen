@@ -29,6 +29,28 @@ export const prerender = true;
     <meta name="theme-color" content="#FAF6EF" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#33251B" media="(prefers-color-scheme: dark)" />
     <meta name="color-scheme" content="light dark" />
+    <script is:inline>
+      (() => {
+        const apply = () => {
+          let theme;
+          try {
+            theme = localStorage.getItem('kk-theme');
+          } catch {
+            return;
+          }
+          const fixed = theme === 'light' || theme === 'dark';
+          if (fixed) document.documentElement.dataset.theme = 'kk-' + theme;
+          else delete document.documentElement.dataset.theme;
+          document.querySelector('meta[name="color-scheme"]').content = fixed ? theme : 'light dark';
+          for (const meta of document.querySelectorAll('meta[name="theme-color"]')) {
+            const dark = fixed ? theme === 'dark' : meta.media.includes('dark');
+            meta.content = dark ? '#33251B' : '#FAF6EF';
+          }
+        };
+        apply();
+        addEventListener('pageshow', (event) => event.persisted && apply());
+      })();
+    </script>
     <meta name="generator" content={Astro.generator} />
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />

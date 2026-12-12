@@ -1,0 +1,19 @@
+---
+import { chipClass } from '../lib/ui';
+
+export const prerender = true;
+---
+
+<fieldset id="theme-picker" class="mt-3 flex flex-wrap items-center gap-2 border-0 p-0">
+  <legend class="sr-only">Theme</legend>
+  <span class="text-[13px] font-semibold text-kk-muted" aria-hidden="true">Theme</span>
+  <button type="button" class={chipClass} aria-pressed="false" data-theme-choice="light">Light</button>
+  <button type="button" class={chipClass} aria-pressed="false" data-theme-choice="dark">Dark</button>
+  <button type="button" class={chipClass} aria-pressed="false" data-theme-choice="auto">Auto</button>
+</fieldset>
+
+<script>
+  import { mountThemePicker } from '../scripts/theme';
+
+  mountThemePicker(document.querySelector<HTMLElement>('#theme-picker')!);
+</script>
