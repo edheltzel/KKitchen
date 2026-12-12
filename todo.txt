@@ -13,7 +13,7 @@ x 2026-11-18 2026-11-18 Build the shared kitchen from the plan +kriskitchen note
 x 2026-11-18 2026-11-18 U2 sign-in for two people: Cloudflare Access identity mapped to Ed or Kristina, others rejected +kriskitchen note:/Users/ed/Developer/KrisKitchen/docs/plans/2026-11-18-shared-kitchen-plan.md
 x 2026-11-18 2026-11-18 U3 recipes become markdown: the three real recipes seeded into R2 and read at request time +kriskitchen note:/Users/ed/Developer/KrisKitchen/docs/plans/2026-11-18-shared-kitchen-plan.md
 x 2026-11-18 2026-11-18 U4 the recipe form: plain inputs that write a recipe to R2 so the other person sees it without a deploy +kriskitchen note:/Users/ed/Developer/KrisKitchen/docs/plans/2026-11-18-shared-kitchen-plan.md
-2026-11-24 If Kristina hits a sign-in problem, check her email on the kriskitchen Access policy in Zero Trust (her live test skipped by Ed 2026-12-08) +kriskitchen @review pr:https://github.com/edheltzel/KKitchen/pull/19
+2026-11-24 If Kristina hits a sign-in problem, check her email on the kriskitchen Access policy in Zero Trust (her live test skipped by Ed 2026-12-08) +kriskitchen
 x 2026-12-06 2026-11-24 Planning from a card still writes the phone's kk:week, so the next Recipes visit redirects to /import (src/scripts/browse.ts:24, import-local.ts localCopy); also breaks e2e/plan reopen check +kriskitchen
 x 2026-12-06 2026-11-24 Local D1 was made before meal_slots.seen existed and db/schema.sql has no migration; add a migrations folder so local and remote D1 match +kriskitchen
 x 2026-12-06 2026-12-06 Double-tapping Save on a recipe edit stays on the form +kriskitchen
@@ -43,5 +43,5 @@ x 2026-12-08 2026-12-08 Editor: in-app delete confirm as a daisyUI modal (E3) +k
 2026-12-11 Edit button on each recipe page so a recipe can be deleted from its editor branch:feat/recipe-edit-drafts commit:687e42d +kriskitchen @review pr:https://github.com/edheltzel/KKitchen/pull/19
 2026-12-11 Save a recipe as a draft, with a Drafts list on the new recipe page @review +kriskitchen branch:feat/recipe-edit-drafts commit:bc8b260 pr:https://github.com/edheltzel/KKitchen/pull/19
 x 2026-12-11 2026-12-11 Own favicon and app icons, plus a Logo component holding the wordmark until the real logo lands +kriskitchen branch:feat/favicon-logo pr:https://github.com/edheltzel/KKitchen/pull/20 status:done
-2026-12-11 Make recipe delete and new-recipe ID reservation atomic with saves (R2 has no conditional delete; roborev 1179-1182, Pullfrog PR 19) +kriskitchen
+2026-12-11 Make recipe delete and new-recipe ID reservation atomic with saves (R2 has no conditional delete; roborev 1179-1182, Pullfrog PR 19) +kriskitchen @review pr:https://github.com/edheltzel/KKitchen/pull/19
 2026-12-11 One unreadable saved recipe file blocks opening, saving or deleting every other recipe; read only the target file (roborev 1176, 1180) +kriskitchen
