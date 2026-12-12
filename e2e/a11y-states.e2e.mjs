@@ -7,7 +7,7 @@ import { startHarness, PHONE_WIDTH, PHONE_HEIGHT } from './harness.mjs';
 const h = await startHarness();
 const { ev, check, goto, send } = h;
 const pages = [
-  ['/', ['#recipe-grid [data-rating]', '#recipe-grid [data-role="plan"]', '[data-me]', '#bottom-stack nav a']],
+  ['/', ['#recipe-grid [data-rating]', '#recipe-grid [data-role="plan"]', '[data-me]', '#theme-picker summary', '#bottom-stack nav a']],
   ['/recipe/example-1/', ['#back', '#recipe label:has(input[type="checkbox"])']],
   ['/cook/example-1/', ['#exit', 'label:has(input[type="checkbox"])']],
   ['/week/', ['#week-list [data-role="add"]', '#week-prev']],

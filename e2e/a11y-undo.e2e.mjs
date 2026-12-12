@@ -3,7 +3,7 @@
 import { startHarness } from './harness.mjs';
 
 const h = await startHarness();
-const { ev, check, goto, click, sleep, send, waitFor, visible } = h;
+const { ev, check, goto, click, choose, sleep, send, waitFor, visible } = h;
 const card = (id) => `#recipe-grid [data-id="${id}"]`;
 const press = async (key, code, keyCode, text) => {
   await send('Input.dispatchKeyEvent', { type: text ? 'keyDown' : 'rawKeyDown', key, code, windowsVirtualKeyCode: keyCode, ...(text ? { text, unmodifiedText: text } : {}) });
@@ -41,7 +41,7 @@ try {
 
   await goto('/');
   await ev(stubVibrate);
-  await click('[data-me="ed"]');
+  await choose('[data-me]', 'ed');
   await vibrations();
   await click(`${card('example-1')} [data-rating="loved"]`);
   check('K1 rating Loved it gives a haptic tap', (await vibrations()) > 0);

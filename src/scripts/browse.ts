@@ -183,7 +183,7 @@ addEventListener('pageshow', (event) => {
 session.saveRecipesUrl(here());
 restoreScroll();
 
-const ratingsButtons = document.querySelectorAll<HTMLButtonElement>('button[data-me], #recipe-grid button[data-rating]');
+const ratingsButtons = document.querySelectorAll<HTMLButtonElement | HTMLSelectElement>('select[data-me], #recipe-grid button[data-rating]');
 for (const button of ratingsButtons) button.disabled = true;
 const identity = resolveSignedInPerson();
 

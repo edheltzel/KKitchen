@@ -6,7 +6,7 @@ import { hasRatingChoices, ratingButtonsFit, readRatingGroups } from './rating-b
 import { installWakeStandIn } from './wake-standin.mjs';
 
 const h = await startHarness();
-const { ev, check, goto, text, visible, click, sleep, rect, waitFor, send } = h;
+const { ev, check, goto, text, visible, click, choose, sleep, rect, waitFor, send } = h;
 await installWakeStandIn(send);
 const saved = async () => JSON.parse((await ev("localStorage.getItem('kk:ticks')")) ?? 'null');
 const ticked = (scope = 'document') => ev(`[...${scope}.querySelectorAll('input[data-item]')].filter((b) => b.checked).map((b) => b.dataset.item).sort().join()`);
@@ -88,9 +88,9 @@ try {
   const [dinnerRatings = []] = await readRatingGroups(ev, '#screen-done');
   check('Done shows three 44px rating choices and the Ed / Kristina switch',
     hasRatingChoices(dinnerRatings) && ratingButtonsFit(dinnerRatings) &&
-    (await ev(`Array.from(document.querySelectorAll('#screen-done button[data-me]'), (b) => b.innerText.trim()).join('|')`)) === "I'm Ed|I'm Kristina",
+    (await ev(`Array.from(document.querySelectorAll('#screen-done select[data-me] option:not([disabled])'), (o) => o.textContent.trim()).join('|')`)) === 'Ed|Kristina',
     JSON.stringify(dinnerRatings));
-  await click('[data-me="ed"]');
+  await choose('[data-me]', 'ed');
   await click('[data-rating="loved"]');
   check('Ed rates Loved it on Done: the status line and the saved rating', (await text('p[data-person="ed"]')) === 'Ed: Loved it' && (await ev("localStorage.getItem('kk:ratings')")) !== null);
 

@@ -42,7 +42,7 @@ try {
     [beforeSearch, afterSearch].every(({ chip, note }) => chip === 'Not tried yet, paused' && note.includes('paused')), JSON.stringify({ beforeSearch, afterSearch }));
 
   await ev('window.releaseIdentity()');
-  if (!await waitFor(`window.identityStatus === 404 && !document.querySelector('#me-picker button').disabled`)) throw new Error('Local ratings did not become ready after the static response');
+  if (!await waitFor(`window.identityStatus === 404 && !document.querySelector('#me-picker select').disabled`)) throw new Error('Local ratings did not become ready after the static response');
   const ready = await browse();
   check('starting local ratings keeps the active search and Filters open',
     ready.query === 'tomato' && ready.url === '/?q=tomato&who=untried' && ready.count === '2 recipes' && ready.filtersOpen, JSON.stringify(ready));

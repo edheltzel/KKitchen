@@ -5,7 +5,7 @@ import { startHarness, PHONE_HEIGHT } from './harness.mjs';
 import { hasRatingChoices, ratingButtonsFit, readRatingGroups } from './rating-buttons.mjs';
 
 const h = await startHarness();
-const { send, ev, waitFor, goto, check, text, visible, click, sleep } = h;
+const { send, ev, waitFor, goto, check, text, visible, click, choose, sleep } = h;
 try {
   const loc = () => ev('location.pathname + location.search');
   const type = async (s) => { await ev("document.querySelector('#search-input').focus()"); await send('Input.insertText', { text: s }); await sleep(120); };
@@ -162,17 +162,17 @@ try {
   check('ratings: a tap with nobody picked scrolls to the picker and highlights the hint', (await pickerInView()) && (await visible('#me-hint')) && (await ev("document.querySelector('#me-hint').dataset.nudge")) === 'on', `y=${await ev('scrollY')}`);
   const cardInView = (id) => ev(`(() => { const r = document.querySelector('article[data-id="${id}"]').getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight - 100 && r.bottom > 100; })()`);
   check('(setup) the tapped card is out of view while the picker is showing', !(await cardInView('example-6')));
-  await click('[data-me="ed"]');
+  await choose('[data-me]', 'ed');
   await sleep(200);
   check('after picking someone the page returns to the card that was tapped, and still nothing is saved', (await cardInView('example-6')) && (await saved()) === null && (await pressed(rb('example-6', 'loved'))) === 'false', `y=${await ev('scrollY')}`);
   await ev('window.scrollTo(0, 0)');
-  check('picker: "I\'m Ed" is pressed, remembered on the phone, hint gone, buttons enabled', (await pressed('[data-me="ed"]')) === 'true' && (await ev("document.querySelector('#me-hint').dataset.nudge")) !== 'on' && (await ev("localStorage.getItem('kk:me')")) === 'ed' && !(await visible('#me-hint')) && (await ev("[...document.querySelectorAll('[data-rating]')].every((b) => !b.disabled)")));
+  check('picker: Ed is chosen, remembered on the phone, hint gone, buttons enabled', (await ev("document.querySelector('[data-me]').value")) === 'ed' && (await ev("document.querySelector('#me-hint').dataset.nudge")) !== 'on' && (await ev("localStorage.getItem('kk:me')")) === 'ed' && !(await visible('#me-hint')) && (await ev("[...document.querySelectorAll('[data-rating]')].every((b) => !b.disabled)")));
   await ev('window.__len = history.length');
   await click(rb('example-1', 'loved'));
   check('Ed taps Loved it: pressed, status line says so, no favorite yet', (await pressed(rb('example-1', 'loved'))) === 'true' && (await status('example-1', 'ed')) === 'Ed: Loved it' && (await status('example-1', 'kristina')) === 'Kristina: not rated yet' && !(await badge('example-1')), `${await status('example-1', 'ed')}`);
   check('Family favorite badge is NOT shown with only one Loved it', !(await badge('example-1')));
-  await click('[data-me="kristina"]');
-  check('picker is changeable: "I\'m Kristina" now pressed, Ed\'s Loved it not shown as hers', (await pressed('[data-me="kristina"]')) === 'true' && (await pressed('[data-me="ed"]')) === 'false' && (await pressed(rb('example-1', 'loved'))) === 'false');
+  await choose('[data-me]', 'kristina');
+  check('picker is changeable: Kristina now chosen, Ed\'s Loved it not shown as hers', (await ev("document.querySelector('[data-me]').value")) === 'kristina' && (await pressed(rb('example-1', 'loved'))) === 'false');
   await click(rb('example-1', 'not-for-us'));
   check('Kristina taps Not for us: no favorite', (await pressed(rb('example-1', 'not-for-us'))) === 'true' && !(await badge('example-1')) && (await status('example-1', 'kristina')) === 'Kristina: Not for us');
   await click(rb('example-1', 'loved'));
@@ -185,7 +185,7 @@ try {
   await sleep(600);
   await waitFor("document.readyState === 'complete'");
   await sleep(300);
-  check('persistence: after reload the picker, both ratings and the Family favorite are still there', (await pressed('[data-me="kristina"]')) === 'true' && (await pressed(rb('example-1', 'loved'))) === 'true' && (await status('example-1', 'ed')) === 'Ed: Loved it' && (await badge('example-1')));
+  check('persistence: after reload the picker, both ratings and the Family favorite are still there', (await ev("document.querySelector('[data-me]').value")) === 'kristina' && (await pressed(rb('example-1', 'loved'))) === 'true' && (await status('example-1', 'ed')) === 'Ed: Loved it' && (await badge('example-1')));
 
   const rect = (sel) => ev(`(() => { const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return { top: r.top, bottom: r.bottom, height: r.height }; })()`);
   const dockBefore = await rect('nav[aria-label="Main"]');
@@ -215,7 +215,7 @@ try {
   check('another rating dismisses the Undo bar and the tab bar returns', !(await visible('#undo-bar')) && (await visible('nav[aria-label="Main"]')));
   check('after another tap the active tab is still Recipes', await activeTabKept());
   await click(rb('example-5', 'loved'));
-  await click('[data-me="kristina"]');
+  await choose('[data-me]', 'kristina');
   await click(rb('example-1', 'loved'));
   // The offer lasts 10 s. Waiting that long would outlive this Chrome (it quits after about 30 s here), so the page's
   // 10 s timer is recorded and shortened: the check is that the page asks for 10000 ms and that firing it restores the tab bar.
@@ -243,7 +243,7 @@ try {
   await click(rb('example-4', 'loved')); // put my own test edits back so later checks see the same data
   await click(rb('example-1', 'loved'));
 
-  await click('[data-me="ed"]');
+  await choose('[data-me]', 'ed');
   await click(rb('example-3', 'loved'));
   const cardRatings = await readRatingGroups(ev, '#recipe-grid > article');
   const ratingTextFits = await ev(`document.documentElement.scrollWidth <= innerWidth &&
@@ -251,7 +251,7 @@ try {
   check('all six cards show three 44px rating choices at 390px without clipping or sideways scroll',
     cardRatings.length === 6 && cardRatings.every((buttons) => hasRatingChoices(buttons) && ratingButtonsFit(buttons)) && ratingTextFits,
     JSON.stringify(cardRatings.find((buttons) => !hasRatingChoices(buttons) || !ratingButtonsFit(buttons)) ?? { cards: cardRatings.length, ratingTextFits }));
-  check('picker chips are >= 44px', await ev("[...document.querySelectorAll('[data-me]')].every((b) => { const r = b.getBoundingClientRect(); return r.height >= 43.5 && r.width >= 43.5; })"));
+  check('picker select and theme button are >= 44px', await ev("[...document.querySelectorAll('[data-me], #theme-picker summary')].every((b) => { const r = b.getBoundingClientRect(); return r.height >= 43.5 && r.width >= 43.5; })"));
 
   // filter: example-1 is a Family favorite, example-3 Ed loved, example-4 Kristina loved
   await click('#filters-button');

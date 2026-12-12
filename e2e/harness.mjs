@@ -95,6 +95,7 @@ export async function startHarness({ port = Number(process.env.PORT ?? 4399), de
     text: (sel) => ev(`document.querySelector(${JSON.stringify(sel)})?.textContent?.trim() ?? null`),
     visible: (sel) => ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); return !!e && !e.hidden && e.getBoundingClientRect().height > 0; })()`),
     click: async (sel) => { await ev(`document.querySelector(${JSON.stringify(sel)}).click()`); await sleep(120); },
+    choose: async (sel, value) => { await ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); e.value = ${JSON.stringify(value)}; e.dispatchEvent(new Event('change', { bubbles: true })); })()`); await sleep(120); },
     rect: (sel) => ev(`(() => { const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; })()`),
     /** A finger or mouse drag from (x0,y0) to (x1,y1) in steps; with hold, stays down at the end. */
     drag: async (x0, y0, x1, y1, { steps = 6, hold = false } = {}) => {

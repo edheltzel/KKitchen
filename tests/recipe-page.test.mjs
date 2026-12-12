@@ -71,8 +71,7 @@ test('the page reuses the rating buttons, the Ed/Kristina picker, the plan butto
   for (const r of exampleRecipes) {
     const html = page(r);
     assert.match(html, new RegExp(`<article[^>]*data-id="${r.id}"`));
-    assert.match(html, /data-me="ed"[^>]*>I'm Ed</);
-    assert.match(html, /data-me="kristina"[^>]*>I'm Kristina</);
+    assert.match(html, /<select[^>]*data-me[\s\S]*?<option value="ed">Ed<\/option>\s*<option value="kristina">Kristina<\/option>/);
     assert.match(html, /data-rating="loved"[^>]*aria-label="Loved it"/);
     assert.match(html, /data-rating="not-for-us"[^>]*aria-label="Not for us"/);
     assert.match(html, /data-role="plan"/);
@@ -138,10 +137,10 @@ test('page order: title, meta, tags, the big Start cooking button, ONE row of th
 
 test('the in-place Ed / Kristina row is hidden until needed, sits right after the actions, and names both people', () => {
   const html = page(exampleRecipes[0]);
-  const inline = html.match(/<fieldset id="me-inline"[^>]*>[\s\S]*?<\/fieldset>/)[0];
-  assert.match(inline, /^<fieldset id="me-inline" hidden/);
-  assert.match(inline, /data-me="ed"[^>]*>I'm Ed</);
-  assert.match(inline, /data-me="kristina"[^>]*>I'm Kristina</);
+  const inline = html.match(/<div id="me-inline"[^>]*>[\s\S]*?<\/select>/)[0];
+  assert.match(inline, /^<div id="me-inline" hidden/);
+  assert.match(inline, /Who's rating\?/);
+  assert.match(inline, /<option value="ed">Ed<\/option>\s*<option value="kristina">Kristina<\/option>/);
   assert.ok(html.indexOf('id="me-inline"') > html.indexOf('class="kk-actions"') && html.indexOf('id="me-inline"') < html.indexOf('id="ingredients-title"'));
 });
 

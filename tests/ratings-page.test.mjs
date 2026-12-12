@@ -29,15 +29,15 @@ test('the Family favorite badge exists on each card but is hidden until both peo
   for (const a of articles) assert.match(a, /<span[^>]*data-role="family-badge"[^>]*\bhidden\b[^>]*>[^<]*Family favorite<\/span>/);
 });
 
-test('"I\'m Ed / I\'m Kristina" picker: two toggles, exact labels, nothing chosen in the markup', () => {
-  const picks = [...home.matchAll(/<button[^>]*data-me="(\w+)"[^>]*>([^<]*)<\/button>/g)];
-  assert.deepEqual(picks.map((p) => [p[1], p[2].trim()]), [['ed', "I'm Ed"], ['kristina', "I'm Kristina"]]);
-  for (const p of picks) {
-    assert.match(p[0], /aria-pressed="false"/);
-    assert.match(p[0], /class="btn btn-soft btn-primary rounded-full"/);
-  }
+test('"Rating as" picker: a daisyUI select, labelled, both people, nothing chosen in the markup', () => {
+  const picker = home.match(/<div[^>]*id="me-picker"[^>]*>[\s\S]*?<\/select>/)?.[0];
+  assert.ok(picker, 'a tap with nobody picked scrolls to this');
+  assert.match(picker, /<label[^>]*>\s*<span[^>]*>Rating as<\/span>\s*<select[^>]*class="select[^"]*"[^>]*data-me/);
+  const options = [...picker.matchAll(/<option value="(\w*)"([^>]*)>([^<]*)<\/option>/g)];
+  assert.deepEqual(options.map((o) => [o[1], o[3]]), [['', 'Pick a person'], ['ed', 'Ed'], ['kristina', 'Kristina']]);
+  assert.match(options[0][2], /disabled/);
+  assert.match(options[0][2], /selected/);
   assert.match(home, /id="me-hint"[^>]*>[^<]*who you are/);
-  assert.match(home, /<fieldset[^>]*id="me-picker"/, 'a tap with nobody picked scrolls to this');
 });
 
 test('"Ratings unavailable" banner with Retry sits above the search bar and starts hidden', () => {
