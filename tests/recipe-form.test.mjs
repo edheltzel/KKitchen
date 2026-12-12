@@ -227,3 +227,17 @@ test('the link for a saved recipe is decided from the one catalog read the save 
   assert.equal(savedRecipeLink(catalog, bundled.id), '/recipe/fried-chicken/');
   assert.equal(again.reads(), 1);
 });
+
+test('a draft saves with only a name and stays unapproved', async () => {
+  const store = createRecipeStore(memoryBucket());
+  const draft = await store.save({ ...soup, ingredients: '', method: '', draft: true });
+  assert.equal(draft.approved, false);
+  await assert.rejects(store.save({ ...soup, id: 'empty', ingredients: '', method: '' }), /at least one ingredient/);
+});
+
+test('a deleted recipe keeps its ID reserved', async () => {
+  const store = createRecipeStore(memoryBucket());
+  await store.save(soup);
+  await store.remove(soup.id);
+  assert.ok((await store.takenIds()).has(soup.id));
+});
