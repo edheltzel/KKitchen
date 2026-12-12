@@ -227,3 +227,44 @@ test('the link for a saved recipe is decided from the one catalog read the save 
   assert.equal(savedRecipeLink(catalog, bundled.id), '/recipe/fried-chicken/');
   assert.equal(again.reads(), 1);
 });
+
+test('a draft saves with only a name and stays unapproved', async () => {
+  const store = createRecipeStore(memoryBucket());
+  const draft = await store.save({ ...soup, ingredients: '', method: '', draft: true });
+  assert.equal(draft.approved, false);
+  await assert.rejects(store.save({ ...soup, id: 'empty', ingredients: '', method: '' }), /at least one ingredient/);
+});
+
+test('a deleted recipe keeps its ID reserved', async () => {
+  const store = createRecipeStore(memoryBucket());
+  await store.save(soup);
+  await store.remove(soup.id);
+  assert.ok((await store.takenIds()).has(soup.id));
+});
+
+test('a delete loses to a save that landed after the editor read it', async () => {
+  const bucket = memoryBucket();
+  const store = createRecipeStore(bucket);
+  await store.save(soup);
+  const { etag } = await bucket.head(`${soup.id}.md`);
+  const [previous] = (await store.list()).filter((recipe) => recipe.id === soup.id);
+  await store.save({ ...soup, previous, groups: previous.groups, steps: previous.steps, name: 'Tomato soup, better' }, etag);
+  await assert.rejects(store.remove(soup.id, etag), /changed since you opened it/);
+  assert.equal((await store.list()).find((recipe) => recipe.id === soup.id)?.name, 'Tomato soup, better');
+});
+
+test('a deleted ID cannot be claimed by a save that checked before the delete', async () => {
+  const store = createRecipeStore(memoryBucket());
+  await store.save(soup);
+  await store.remove(soup.id);
+  assert.equal((await store.list()).some((recipe) => recipe.id === soup.id), false);
+  await assert.rejects(store.save(soup), /already uses this ID/);
+});
+
+test('a delete of a bundled recipe loses to its first save', async () => {
+  const store = createRecipeStore(memoryBucket());
+  const [bundled] = await store.list();
+  await store.save({ id: bundled.id, name: 'Saved first', minutes: 10, meal: 'dinner', ingredients: 'salt', method: 'Cook.' });
+  await assert.rejects(store.remove(bundled.id, null), /changed since you opened it/);
+  assert.equal((await store.list()).find((recipe) => recipe.id === bundled.id)?.name, 'Saved first');
+});

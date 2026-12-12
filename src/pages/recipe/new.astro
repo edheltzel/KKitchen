@@ -1,11 +1,16 @@
 ---
+import { env } from 'cloudflare:workers';
 import Base from '../../layouts/Base.astro';
 import RecipeEditRows from '../../components/RecipeEditRows.astro';
 import { backClass } from '../../lib/ui';
+import { listRecipeCatalog } from '../../lib/recipe-store';
 
 export const prerender = false;
 
 const meals = ['breakfast', 'lunch', 'dinner', 'snack'];
+const drafts = env.RECIPES
+  ? (await listRecipeCatalog(env.RECIPES, { skipUnreadable: true })).filter(({ recipe, saved }) => saved && recipe.approved !== true).map(({ recipe }) => recipe)
+  : [];
 ---
 
 <Base title="New recipe · Kris's Kitchen" active="add">
@@ -16,6 +21,16 @@ const meals = ['breakfast', 'lunch', 'dinner', 'snack'];
     </a>
   </div>
   <h1 class="mt-1 text-3xl font-extrabold tracking-tight">New recipe</h1>
+  {drafts.length > 0 && (
+    <section id="drafts" aria-labelledby="drafts-title" class="mt-4">
+      <h2 id="drafts-title" class="text-xl font-extrabold">Drafts</h2>
+      <ul class="mt-2 grid gap-2">
+        {drafts.map((draft) => (
+          <li><a href={`/recipe/edit/${draft.id}/`} class="btn btn-outline h-12 min-h-11 w-full justify-between rounded-full">{draft.name}<span class="text-kk-muted">Continue</span></a></li>
+        ))}
+      </ul>
+    </section>
+  )}
   <div class="kk-form-layout mt-4 lg:grid lg:grid-cols-2 lg:gap-8">
   <form method="post" action="/api/recipes" enctype="multipart/form-data" class="kk-form grid gap-4">
     <label class="grid gap-1">
@@ -48,6 +63,7 @@ const meals = ['breakfast', 'lunch', 'dinner', 'snack'];
       <input name="photo" type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif" class="file-input w-full" />
     </label>
     <button class="btn btn-primary h-12 min-h-11 rounded-full in-data-[saving=on]:pointer-events-none in-data-[saving=on]:opacity-80"><span class="loading loading-spinner loading-sm hidden in-data-[saving=on]:inline-block" aria-hidden="true"></span>Save recipe</button>
+    <button name="draft" value="1" formnovalidate class="btn btn-outline h-12 min-h-11 rounded-full in-data-[saving=on]:pointer-events-none">Save as draft</button>
     <a href="/" class="btn btn-ghost h-12 min-h-11 rounded-full">Cancel</a>
   </form>
   <aside class="kk-preview">
@@ -77,7 +93,13 @@ const meals = ['breakfast', 'lunch', 'dinner', 'snack'];
     fill('#preview-ingredients', String(data.get('ingredients') ?? '').split('\n'));
     fill('#preview-method', data.getAll('step:').map((step) => String(step).trim()));
   };
-  form.addEventListener('submit', () => {
+  form.addEventListener('submit', (event) => {
+    const name = form.querySelector<HTMLInputElement>('[name="name"]')!;
+    if (event.submitter?.getAttribute('name') === 'draft' && !name.checkValidity()) {
+      event.preventDefault();
+      name.reportValidity();
+      return;
+    }
     form.dataset.saving = 'on';
     tap();
   });

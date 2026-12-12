@@ -12,6 +12,7 @@ export type RecipeInput = {
   minutes: number;
   meal: string;
   photo?: PhotoUpload;
+  draft?: boolean;
 } & ({ ingredients: string; method: string; previous?: never } | (RecipeStructure & { previous: ExampleRecipe }));
 
 export interface PhotoUpload {
@@ -70,8 +71,8 @@ export const checkRecipe = (input: RecipeInput): ExampleRecipe => {
   const prep = Math.min(previous?.prep ?? 0, input.minutes);
   const { groups, steps } = input.previous ? input : newStructure(input.ingredients, input.method);
   const ingredients = groups.flatMap((group) => group.items.map((item) => item.text));
-  if (ingredients.length === 0) throw new RecipeRejected('A recipe needs at least one ingredient.');
-  if (steps.length === 0) throw new RecipeRejected('A recipe needs at least one step.');
+  if (!input.draft && ingredients.length === 0) throw new RecipeRejected('A recipe needs at least one ingredient.');
+  if (!input.draft && steps.length === 0) throw new RecipeRejected('A recipe needs at least one step.');
   return {
     ...(previous ?? {}),
     id: input.id,
@@ -85,7 +86,7 @@ export const checkRecipe = (input: RecipeInput): ExampleRecipe => {
     groups,
     steps,
     tags: previous?.tags ?? [],
-    approved: true,
+    approved: !input.draft,
   };
 };
 
@@ -100,21 +101,24 @@ export interface RecipeBucket {
   head(key: string): Promise<{ etag: string } | null>;
   put(key: string, value: string | ArrayBuffer, options?: { httpMetadata?: { contentType: string }; onlyIf?: { etagMatches?: string; etagDoesNotMatch?: string } }): Promise<unknown>;
   delete(key: string): Promise<void>;
-  list(options?: { cursor?: string }): Promise<{ objects: { key: string }[]; truncated?: boolean; cursor?: string }>;
+  list(options?: { cursor?: string }): Promise<{ objects: { key: string; size?: number }[]; truncated?: boolean; cursor?: string }>;
 }
 
 const REMOVED = 'deleted/';
+const TOMBSTONE = '';
 
-const bucketKeys = async (bucket: RecipeBucket): Promise<string[]> => {
-  const keys: string[] = [];
+const bucketObjects = async (bucket: RecipeBucket): Promise<{ key: string; size?: number }[]> => {
+  const objects: { key: string; size?: number }[] = [];
   let cursor: string | undefined;
   do {
     const page = await bucket.list(cursor ? { cursor } : undefined);
-    keys.push(...page.objects.map((object) => object.key));
+    objects.push(...page.objects);
     cursor = page.truncated ? page.cursor : undefined;
   } while (cursor);
-  return keys;
+  return objects;
 };
+
+const bucketKeys = async (bucket: RecipeBucket): Promise<string[]> => (await bucketObjects(bucket)).map(({ key }) => key);
 
 // The bundled files, for a bucket that has never been written to. Tests and dev read them from disk; the build bundles them.
 const seed = async (): Promise<ExampleRecipe[]> => {
@@ -130,13 +134,21 @@ const seed = async (): Promise<ExampleRecipe[]> => {
 };
 
 export const listRecipeCatalog = async (bucket: RecipeBucket, { skipUnreadable = false } = {}) => {
-  const keys = await bucketKeys(bucket);
-  const removed = new Set(keys.filter((key) => key.startsWith(REMOVED)).map((key) => key.slice(REMOVED.length)));
+  const objects = await bucketObjects(bucket);
+  const removed = new Set(objects.filter(({ key }) => key.startsWith(REMOVED)).map(({ key }) => key.slice(REMOVED.length)));
   const catalog = new Map((await seed()).filter((recipe) => !removed.has(recipe.id)).map((recipe) => [recipe.id, { recipe, saved: false }]));
-  for (const key of keys.filter((key) => key.endsWith('.md'))) {
+  for (const { key, size } of objects.filter(({ key }) => key.endsWith('.md'))) {
+    if (size === 0) {
+      catalog.delete(key.slice(0, -'.md'.length));
+      continue;
+    }
     const file = await bucket.get(key);
     if (!file) continue;
     const text = await file.text();
+    if (text === TOMBSTONE) {
+      catalog.delete(key.slice(0, -'.md'.length));
+      continue;
+    }
     try {
       const recipe = recipeFromFile(text);
       catalog.set(recipe.id, { recipe, saved: true });
@@ -155,6 +167,13 @@ export const savedRecipeLink = (catalog: readonly { recipe: { id: string }; save
 
 export const createRecipeStore = (bucket: RecipeBucket) => ({
   catalog: () => listRecipeCatalog(bucket),
+  async takenIds(): Promise<Set<string>> {
+    const live = (await listRecipeCatalog(bucket)).map(({ recipe }) => recipe.id);
+    const keys = await bucketKeys(bucket);
+    const removed = keys.filter((key) => key.startsWith(REMOVED)).map((key) => key.slice(REMOVED.length));
+    const files = keys.filter((key) => key.endsWith('.md')).map((key) => key.slice(0, -'.md'.length));
+    return new Set([...live, ...removed, ...files]);
+  },
   async list(): Promise<ExampleRecipe[]> {
     return (await listRecipeCatalog(bucket)).map(({ recipe }) => recipe);
   },
@@ -174,12 +193,15 @@ export const createRecipeStore = (bucket: RecipeBucket) => ({
     }
     return recipe;
   },
-    async remove(id: string): Promise<void> {
+  async remove(id: string, etag?: string | null): Promise<void> {
+    const held = etag === undefined ? (await bucket.head(`${id}.md`))?.etag ?? null : etag;
     const entry = (await listRecipeCatalog(bucket)).find(({ recipe }) => recipe.id === id);
     if (!entry) throw new RecipeRejected('This recipe is already gone.');
-    await bucket.put(`${REMOVED}${id}`, '');
+    const onlyIf = held === null ? { etagDoesNotMatch: '*' } : { etagMatches: held };
+    if ((await bucket.put(`${id}.md`, TOMBSTONE, { onlyIf })) === null) {
+      throw new RecipeRejected('This recipe changed since you opened it. Reopen the editor and try again.');
+    }
     if (!entry.saved) return;
-    await bucket.delete(`${id}.md`);
     const photo = entry.recipe.photo;
     if (photo?.startsWith(`photos/${id}-`) && PHOTO_KEY.test(photo)) await bucket.delete(photo);
   },
