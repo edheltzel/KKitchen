@@ -45,6 +45,6 @@ The seed is the schema only. To load the bundled recipes into an empty editor, s
 
 ## Publishing
 
-- `npm test` leaves the example fixture in `dist`, so a deploy must never go straight after it. Run `npm test && rm -rf dist && npm run build`, then deploy.
+- `npm test` leaves the example fixture in `dist` and `.cloudflare/output`, so never deploy that output with `cf deploy --prebuilt`. Run `npm test && npm run deploy`: `cf deploy` rebuilds the plain site before it uploads.
 - In the plain build, the Worker renders recipe and cook links; `dist` does not contain a static `recipe/` or `cook/` directory. Verify the bundled links through a local Worker before publishing.
-- A rollback does the same in its temp folder: `npm ci && npm test && rm -rf dist && npm run build`, then deploy.
+- A rollback does the same in its temp folder: `npm ci && npm test && npm run deploy`.

@@ -1,13 +1,10 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { createTestHarness } from 'wrangler';
+import { buildInto, kitchenWorker } from '../scripts/test-pages.mjs';
 import { startHarness } from './harness.mjs';
 
-const root = fileURLToPath(new URL('../', import.meta.url));
 const temp = process.env.KK_REAL_DIST ? null : mkdtempSync(join(tmpdir(), 'kk-saved-catalog-'));
 const dist = resolve(process.env.KK_REAL_DIST ?? temp);
 const chicken = 'fried-chicken';
@@ -17,12 +14,8 @@ let worker;
 let h;
 
 try {
-  if (temp) {
-    const env = { ...process.env };
-    delete env.KK_DATA;
-    execFileSync(join(root, 'node_modules/.bin/astro'), ['build', '--outDir', dist], { cwd: root, env, stdio: 'inherit' });
-  }
-  worker = createTestHarness({ workers: [{ configPath: join(dist, 'server/wrangler.json') }] });
+  if (temp) buildInto(dist, { stdio: 'inherit' });
+  worker = kitchenWorker(dist);
   const { url } = await worker.listen();
   const { DB } = await worker.getWorker().getEnv();
   await DB.prepare('CREATE TABLE recipes (id TEXT PRIMARY KEY, name TEXT, created_at TEXT)').run();

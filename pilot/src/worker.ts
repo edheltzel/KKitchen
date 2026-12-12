@@ -3,7 +3,7 @@ import { deny, editorFrom, identityFrom, importAllowed, isPrivatePhoto, isSignIn
 
 interface Env extends PilotGateEnv {}
 
-// Scheduled publishing stays off. The pilot wrangler config has no cron, and this handler does not run one.
+// Scheduled publishing stays off. The pilot cloudflare.config.ts has no cron, and this handler does not run one.
 export default class PilotWorker extends EmDashWorker {
   fetch(request: Request): Response | Promise<Response> {
     const env = this.env as Env;

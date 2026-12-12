@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { read } from './helpers.mjs';
+import config from '../cloudflare.config.ts';
 
 const doc = () => read('docs/test-deploy.md');
-const name = () => JSON.parse(read('wrangler.jsonc')).name;
+const name = () => config.worker.name;
 
 test('test-deploy doc says what is deployed and what stays on each phone', () => {
   const d = doc();
@@ -14,7 +15,7 @@ test('test-deploy doc says what is deployed and what stays on each phone', () =>
   assert.match(d, /not shared/i);
 });
 
-test('test-deploy doc has the exact manual deploy command, with the Worker name from wrangler.jsonc, and says there is no automatic republish', () => {
+test('test-deploy doc has the exact manual deploy command, with the Worker name from cloudflare.config.ts, and says there is no automatic republish', () => {
   const d = doc();
   // The commands as they were really run: build and test in the project, then wrangler from /Users/ed, where it finds the token in .env.
   // npm test leaves the example fixture in dist, so the deploy step ends with a plain npm run build (the real recipes).
