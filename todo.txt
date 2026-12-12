@@ -45,4 +45,5 @@ x 2026-12-11 2026-12-11 Save a recipe as a draft, with a Drafts list on the new 
 x 2026-12-11 2026-12-11 Own favicon and app icons, plus a Logo component holding the wordmark until the real logo lands +kriskitchen branch:feat/favicon-logo pr:https://github.com/edheltzel/KKitchen/pull/20 status:done
 x 2026-12-11 2026-12-11 Make recipe delete and new-recipe ID reservation atomic with saves (R2 has no conditional delete; roborev 1179-1182, Pullfrog PR 19) +kriskitchen pr:https://github.com/edheltzel/KKitchen/pull/19 status:done
 2026-12-11 One unreadable saved recipe file blocks opening, saving or deleting every other recipe; read only the target file (roborev 1176, 1180) +kriskitchen
-2026-12-12 npm run prune-versions removes old Worker versions, keeping the newest 5 and the live one @review +kriskitchen branch:chore/prune-versions pr:https://github.com/edheltzel/KKitchen/pull/22
+x 2026-12-12 2026-12-12 npm run prune-versions removes old Worker versions, keeping the newest 5 and the live one +kriskitchen branch:chore/prune-versions pr:https://github.com/edheltzel/KKitchen/pull/22 status:done
+2026-12-12 Theme picker: Light, Dark or Auto per phone @review +kriskitchen branch:feat/theme-picker commit:ca8d3ff commit:19340fd commit:3bd51cb
