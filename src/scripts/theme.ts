@@ -23,6 +23,9 @@ export function mountThemePicker(picker: HTMLElement): void {
     for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.themeChoice === choice));
   };
   show(readTheme(storage.getItem(THEME_KEY)));
+  addEventListener('pageshow', (event) => {
+    if (event.persisted) show(readTheme(storage.getItem(THEME_KEY)));
+  });
   for (const button of buttons) {
     button.addEventListener('click', () => {
       const choice = readTheme(button.dataset.themeChoice ?? null);
