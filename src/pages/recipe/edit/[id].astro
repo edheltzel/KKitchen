@@ -73,7 +73,7 @@ const steps = recipe.steps.map((step, index) => ({ key: String(index), text: ste
     <a href={leave} class="btn btn-ghost h-12 min-h-11 rounded-full">Cancel</a>
     <p class="kk-form-error" hidden role="alert"></p>
   </form>
-  <button id="delete-recipe" type="button" data-id={recipe.id} data-name={recipe.name} class="btn btn-ghost mt-6 h-12 min-h-11 w-full rounded-full text-error" aria-haspopup="dialog">{draft ? 'Delete draft' : 'Delete recipe'}</button>
+  <button id="delete-recipe" type="button" data-id={recipe.id} data-version={version} data-name={recipe.name} class="btn btn-ghost mt-6 h-12 min-h-11 w-full rounded-full text-error" aria-haspopup="dialog">{draft ? 'Delete draft' : 'Delete recipe'}</button>
   <dialog id="delete-sheet" class="modal modal-bottom sm:modal-middle" aria-labelledby="delete-title">
     <div class="modal-box mx-auto max-w-md rounded-t-3xl bg-base-100 sm:rounded-box">
       <h2 id="delete-title" class="text-xl font-extrabold">Delete {recipe.name}?</h2>
@@ -103,9 +103,9 @@ const steps = recipe.steps.map((step, index) => ({ key: String(index), text: ste
     form.dataset.saving = 'on';
     tap();
     error.hidden = true;
-    void fetch(form.action, { method: 'post', body: new FormData(form, event.submitter), redirect: 'manual' }).then(async (response) => {
-      if (response.status === 303 || response.type === 'opaqueredirect') {
-        location.assign(response.headers.get('location') ?? form.querySelector<HTMLAnchorElement>('.kk-back')!.href);
+    void fetch(form.action, { method: 'post', body: new FormData(form, event.submitter), redirect: 'follow' }).then(async (response) => {
+      if (response.ok && response.redirected) {
+        location.assign(event.submitter?.getAttribute('name') === 'draft' ? '/recipe/new/#drafts' : response.url);
         return;
       }
       form.dataset.saving = '';
@@ -129,7 +129,7 @@ const steps = recipe.steps.map((step, index) => ({ key: String(index), text: ste
     tap();
     remove.disabled = true;
     error.hidden = true;
-    void fetch(`/api/recipes?id=${encodeURIComponent(remove.dataset.id ?? '')}`, { method: 'delete' }).then(async (response) => {
+    void fetch(`/api/recipes?id=${encodeURIComponent(remove.dataset.id ?? '')}&version=${encodeURIComponent(remove.dataset.version ?? '')}`, { method: 'delete' }).then(async (response) => {
       if (response.ok) {
         location.assign('/');
         return;

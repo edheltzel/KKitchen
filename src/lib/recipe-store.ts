@@ -155,9 +155,9 @@ export const savedRecipeLink = (catalog: readonly { recipe: { id: string }; save
   catalog.some(({ recipe, saved }) => recipe.id === id && !saved) ? `/recipe/${id}/` : `/recipe/saved/${id}/`;
 
 export const createRecipeStore = (bucket: RecipeBucket) => ({
-  catalog: () => listRecipeCatalog(bucket),
+  catalog: () => listRecipeCatalog(bucket, { skipUnreadable: true }),
   async list(): Promise<ExampleRecipe[]> {
-    return (await listRecipeCatalog(bucket)).map(({ recipe }) => recipe);
+    return (await listRecipeCatalog(bucket, { skipUnreadable: true })).map(({ recipe }) => recipe);
   },
   async save(input: RecipeInput, etag?: string): Promise<ExampleRecipe> {
     const checked = checkRecipe(input);
@@ -176,7 +176,7 @@ export const createRecipeStore = (bucket: RecipeBucket) => ({
     return recipe;
   },
     async remove(id: string): Promise<void> {
-    const entry = (await listRecipeCatalog(bucket)).find(({ recipe }) => recipe.id === id);
+    const entry = (await listRecipeCatalog(bucket, { skipUnreadable: true })).find(({ recipe }) => recipe.id === id);
     if (!entry) throw new RecipeRejected('This recipe is already gone.');
     await bucket.put(`${REMOVED}${id}`, '');
     if (!entry.saved) return;

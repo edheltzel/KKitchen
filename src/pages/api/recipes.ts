@@ -1,7 +1,7 @@
 import type { APIRoute } from 'astro';
 import { env } from 'cloudflare:workers';
 import { createRecipeStore, idFor, savedRecipeLink, RecipeRejected, type PhotoUpload } from '../../lib/recipe-store';
-import { readRecipeEdit } from '../../lib/recipe-edit';
+import { readRecipeEdit, recipeEditVersion } from '../../lib/recipe-edit';
 import { ensureRecipe } from '../../lib/recipes-row';
 
 export const prerender = false;
@@ -17,7 +17,7 @@ const stepsText = (form: FormData): string =>
 export const GET: APIRoute = async ({ locals }) => {
   const bucket = env.RECIPES;
   if (!bucket) return Response.json([]);
-  const recipes = await createRecipeStore(bucket).list();
+  const recipes = (await createRecipeStore(bucket).list()).filter((recipe) => recipe.approved === true);
   return Response.json(recipes.map((recipe) => ({ id: recipe.id, name: recipe.name, meal: recipe.meal, minutes: recipe.minutes, ingredients: recipe.ingredients, photo: recipe.photo })));
 };
 
@@ -39,7 +39,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     const catalog = await store.catalog();
     const existing = catalog.find(({ recipe }) => recipe.id === id)?.recipe;
     if (!existing && editing) throw new RecipeRejected('This recipe is no longer available to edit.');
-    if (existing && !editing) throw new RecipeRejected('A recipe already uses this ID. Please choose a different ID.');
+    if (!editing && (existing || etag !== undefined)) throw new RecipeRejected('A recipe already uses this ID. Please choose a different ID.');
     const input = { id, name: text('name'), minutes: Number(text('minutes')) || 0, meal: text('meal'), photo: await photoOf(form.get('photo')), draft };
     const recipe = await store.save(existing
       ? { ...input, previous: existing, ...await readRecipeEdit(existing, form) }
@@ -58,7 +58,14 @@ export const DELETE: APIRoute = async ({ url, locals }) => {
   const bucket = env.RECIPES;
   if (!bucket) return new Response('Recipes are unavailable.', { status: 503 });
   try {
-    await createRecipeStore(bucket).remove(url.searchParams.get('id') ?? '');
+    const store = createRecipeStore(bucket);
+    const id = url.searchParams.get('id') ?? '';
+    const version = url.searchParams.get('version');
+    const current = (await store.list()).find((recipe) => recipe.id === id);
+    if (current && version !== null && version !== await recipeEditVersion(current)) {
+      throw new RecipeRejected('This recipe changed since you opened it. Reopen the editor and try again.');
+    }
+    await store.remove(id);
     return new Response(null, { status: 204 });
   } catch (error) {
     if (error instanceof RecipeRejected) return new Response(error.message, { status: 422 });
