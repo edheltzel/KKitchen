@@ -32,10 +32,12 @@ export const prerender = true;
     <script is:inline>
       (() => {
         const apply = () => {
-          let theme = null;
+          let theme;
           try {
             theme = localStorage.getItem('kk-theme');
-          } catch {}
+          } catch {
+            return;
+          }
           const fixed = theme === 'light' || theme === 'dark';
           if (fixed) document.documentElement.dataset.theme = 'kk-' + theme;
           else delete document.documentElement.dataset.theme;

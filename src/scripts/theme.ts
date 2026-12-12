@@ -24,7 +24,7 @@ export function mountThemePicker(picker: HTMLElement): void {
   };
   show(readTheme(storage.getItem(THEME_KEY)));
   addEventListener('pageshow', (event) => {
-    if (event.persisted) show(readTheme(storage.getItem(THEME_KEY)));
+    if (event.persisted) show(readTheme(document.documentElement.dataset.theme?.replace('kk-', '') ?? null));
   });
   for (const button of buttons) {
     button.addEventListener('click', () => {
