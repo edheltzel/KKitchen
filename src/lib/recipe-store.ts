@@ -156,6 +156,10 @@ export const savedRecipeLink = (catalog: readonly { recipe: { id: string }; save
 
 export const createRecipeStore = (bucket: RecipeBucket) => ({
   catalog: () => listRecipeCatalog(bucket),
+  async takenIds(): Promise<Set<string>> {
+    const removed = (await bucketKeys(bucket)).filter((key) => key.startsWith(REMOVED)).map((key) => key.slice(REMOVED.length));
+    return new Set([...removed, ...(await listRecipeCatalog(bucket)).map(({ recipe }) => recipe.id)]);
+  },
   async list(): Promise<ExampleRecipe[]> {
     return (await listRecipeCatalog(bucket)).map(({ recipe }) => recipe);
   },

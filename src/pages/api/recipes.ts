@@ -31,15 +31,14 @@ export const POST: APIRoute = async ({ request, locals }) => {
     const editing = form.has('version');
     const draft = form.has('draft');
     const store = createRecipeStore(bucket);
-    const id = editing || text('id') || !text('name').trim()
-      ? text('id')
-      : idFor(text('name'), new Set((await store.catalog()).map(({ recipe }) => recipe.id)));
+    const taken = editing ? new Set<string>() : await store.takenIds();
+    const id = editing || text('id') || !text('name').trim() ? text('id') : idFor(text('name'), taken);
     // Read the write token first so a save between this read and list() cannot be overwritten.
     const etag = (await bucket.head(`${id}.md`))?.etag;
     const catalog = await store.catalog();
     const existing = catalog.find(({ recipe }) => recipe.id === id)?.recipe;
     if (!existing && editing) throw new RecipeRejected('This recipe is no longer available to edit.');
-    if (!editing && (existing || etag !== undefined)) throw new RecipeRejected('A recipe already uses this ID. Please choose a different ID.');
+    if (!editing && (taken.has(id) || etag !== undefined)) throw new RecipeRejected('A recipe already uses this ID. Please choose a different ID.');
     const input = { id, name: text('name'), minutes: Number(text('minutes')) || 0, meal: text('meal'), photo: await photoOf(form.get('photo')), draft };
     const recipe = await store.save(existing
       ? { ...input, previous: existing, ...await readRecipeEdit(existing, form) }
