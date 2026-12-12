@@ -60,7 +60,7 @@ export const DELETE: APIRoute = async ({ url, locals }) => {
     const store = createRecipeStore(bucket);
     const id = url.searchParams.get('id') ?? '';
     const version = url.searchParams.get('version');
-    const etag = (await bucket.head(`${id}.md`))?.etag;
+    const etag = (await bucket.head(`${id}.md`))?.etag ?? null;
     const current = (await store.list()).find((recipe) => recipe.id === id);
     if (current && version !== null && version !== await recipeEditVersion(current)) {
       throw new RecipeRejected('This recipe changed since you opened it. Reopen the editor and try again.');

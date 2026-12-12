@@ -260,3 +260,11 @@ test('a deleted ID cannot be claimed by a save that checked before the delete', 
   assert.equal((await store.list()).some((recipe) => recipe.id === soup.id), false);
   await assert.rejects(store.save(soup), /already uses this ID/);
 });
+
+test('a delete of a bundled recipe loses to its first save', async () => {
+  const store = createRecipeStore(memoryBucket());
+  const [bundled] = await store.list();
+  await store.save({ id: bundled.id, name: 'Saved first', minutes: 10, meal: 'dinner', ingredients: 'salt', method: 'Cook.' });
+  await assert.rejects(store.remove(bundled.id, null), /changed since you opened it/);
+  assert.equal((await store.list()).find((recipe) => recipe.id === bundled.id)?.name, 'Saved first');
+});

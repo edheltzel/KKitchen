@@ -187,11 +187,11 @@ export const createRecipeStore = (bucket: RecipeBucket) => ({
     }
     return recipe;
   },
-  async remove(id: string, etag?: string): Promise<void> {
-    const held = etag ?? (await bucket.head(`${id}.md`))?.etag;
+  async remove(id: string, etag?: string | null): Promise<void> {
+    const held = etag === undefined ? (await bucket.head(`${id}.md`))?.etag ?? null : etag;
     const entry = (await listRecipeCatalog(bucket)).find(({ recipe }) => recipe.id === id);
     if (!entry) throw new RecipeRejected('This recipe is already gone.');
-    const onlyIf = held === undefined ? { etagDoesNotMatch: '*' } : { etagMatches: held };
+    const onlyIf = held === null ? { etagDoesNotMatch: '*' } : { etagMatches: held };
     if ((await bucket.put(`${id}.md`, TOMBSTONE, { onlyIf })) === null) {
       throw new RecipeRejected('This recipe changed since you opened it. Reopen the editor and try again.');
     }
