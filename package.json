@@ -14,6 +14,7 @@
     "build:fixture": "node scripts/with-fixture.mjs astro build && KK_DATA=fixture node scripts/test-pages.mjs",
     "test": "npm run build:fixture && KK_DATA=fixture node --test \"tests/*.test.mjs\"",
     "e2e": "npm run build:fixture && node e2e/browse-identity.e2e.mjs && node e2e/browse.e2e.mjs && node e2e/gf-filter.e2e.mjs && node e2e/gf-filter-real.e2e.mjs && node e2e/week.e2e.mjs && node e2e/plan.e2e.mjs && node e2e/recipe.e2e.mjs && node e2e/cook.e2e.mjs && node e2e/cook-device.e2e.mjs && node e2e/unknown-id.e2e.mjs && node e2e/favorites.e2e.mjs && node e2e/saved-catalog.e2e.mjs",
+    "prune-versions": "node scripts/prune-versions.mjs",
     "pilot": "cd pilot && astro dev --host 127.0.0.1 --port 8788"
   },
   "dependencies": {
