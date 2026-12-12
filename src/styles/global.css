@@ -5,6 +5,8 @@
 }
 @source not "../../docs";
 @source not "../../.worktrees";
+@source not "../../e2e";
+@source not "../../tests";
 
 @plugin "daisyui/theme" {
   name: "kk-light";
