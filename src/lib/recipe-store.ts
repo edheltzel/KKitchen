@@ -101,22 +101,24 @@ export interface RecipeBucket {
   head(key: string): Promise<{ etag: string } | null>;
   put(key: string, value: string | ArrayBuffer, options?: { httpMetadata?: { contentType: string }; onlyIf?: { etagMatches?: string; etagDoesNotMatch?: string } }): Promise<unknown>;
   delete(key: string): Promise<void>;
-  list(options?: { cursor?: string }): Promise<{ objects: { key: string }[]; truncated?: boolean; cursor?: string }>;
+  list(options?: { cursor?: string }): Promise<{ objects: { key: string; size?: number }[]; truncated?: boolean; cursor?: string }>;
 }
 
 const REMOVED = 'deleted/';
 const TOMBSTONE = '';
 
-const bucketKeys = async (bucket: RecipeBucket): Promise<string[]> => {
-  const keys: string[] = [];
+const bucketObjects = async (bucket: RecipeBucket): Promise<{ key: string; size?: number }[]> => {
+  const objects: { key: string; size?: number }[] = [];
   let cursor: string | undefined;
   do {
     const page = await bucket.list(cursor ? { cursor } : undefined);
-    keys.push(...page.objects.map((object) => object.key));
+    objects.push(...page.objects);
     cursor = page.truncated ? page.cursor : undefined;
   } while (cursor);
-  return keys;
+  return objects;
 };
+
+const bucketKeys = async (bucket: RecipeBucket): Promise<string[]> => (await bucketObjects(bucket)).map(({ key }) => key);
 
 // The bundled files, for a bucket that has never been written to. Tests and dev read them from disk; the build bundles them.
 const seed = async (): Promise<ExampleRecipe[]> => {
@@ -132,10 +134,14 @@ const seed = async (): Promise<ExampleRecipe[]> => {
 };
 
 export const listRecipeCatalog = async (bucket: RecipeBucket, { skipUnreadable = false } = {}) => {
-  const keys = await bucketKeys(bucket);
-  const removed = new Set(keys.filter((key) => key.startsWith(REMOVED)).map((key) => key.slice(REMOVED.length)));
+  const objects = await bucketObjects(bucket);
+  const removed = new Set(objects.filter(({ key }) => key.startsWith(REMOVED)).map(({ key }) => key.slice(REMOVED.length)));
   const catalog = new Map((await seed()).filter((recipe) => !removed.has(recipe.id)).map((recipe) => [recipe.id, { recipe, saved: false }]));
-  for (const key of keys.filter((key) => key.endsWith('.md'))) {
+  for (const { key, size } of objects.filter(({ key }) => key.endsWith('.md'))) {
+    if (size === 0) {
+      catalog.delete(key.slice(0, -'.md'.length));
+      continue;
+    }
     const file = await bucket.get(key);
     if (!file) continue;
     const text = await file.text();
@@ -195,7 +201,6 @@ export const createRecipeStore = (bucket: RecipeBucket) => ({
     if ((await bucket.put(`${id}.md`, TOMBSTONE, { onlyIf })) === null) {
       throw new RecipeRejected('This recipe changed since you opened it. Reopen the editor and try again.');
     }
-    await bucket.put(`${REMOVED}${id}`, '');
     if (!entry.saved) return;
     const photo = entry.recipe.photo;
     if (photo?.startsWith(`photos/${id}-`) && PHOTO_KEY.test(photo)) await bucket.delete(photo);
