@@ -36,7 +36,6 @@
   --kk-card: #FFFFFF;
   --kk-tile-from: #F1EADD;
   --kk-tile-to: #E3D8C6;
-  --kk-tile-ink: #C9B79C;
   --kk-accent-text: #A63A1A;
   --kk-muted: #6B5B4F;
   --kk-shadow: rgb(43 29 16 / 0.16);
@@ -81,7 +80,6 @@
   --kk-card: #3E2C20;
   --kk-tile-from: #4A3627;
   --kk-tile-to: #55402F;
-  --kk-tile-ink: #D9B88E;
   --kk-accent-text: #F4A57E;
   --kk-muted: #CDBBA5;
   --kk-shadow: rgb(0 0 0 / 0.45);
@@ -167,7 +165,7 @@
 }
 
 .kk-tile {
-  background: linear-gradient(160deg, var(--kk-tile-from), var(--kk-tile-to));
+  background-color: var(--kk-tile-from);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -176,7 +174,7 @@
   font-size: 3rem;
   font-weight: 800;
   line-height: 1;
-  color: var(--kk-tile-ink);
+  color: var(--color-secondary);
 }
 .kk-tile-photo {
   position: absolute;
@@ -697,6 +695,24 @@
 .kk-cook-done #me-picker {
   justify-content: center;
 }
+@media screen and (forced-colors: none) {
+  body,
+  #bottom-stack,
+  .dock,
+  .kk-undo-bar,
+  .kk-cook-actions {
+    background-image: url('./linen.webp');
+  }
+  .kk-tile:not(:has(.kk-tile-photo)) {
+    --kk-gingham: color-mix(in srgb, var(--color-secondary) 7%, transparent) 50%, transparent 50%;
+    background:
+      url('./linen.webp'),
+      linear-gradient(90deg, var(--kk-gingham)) center / 2rem 2rem,
+      linear-gradient(var(--kk-gingham)) center / 2rem 2rem,
+      linear-gradient(160deg, var(--kk-tile-from), var(--kk-tile-to));
+  }
+}
+
 @keyframes kk-plan-flash {
   from {
     background-color: color-mix(in oklab, var(--color-primary) 25%, transparent);
@@ -729,7 +745,7 @@
     }
   }
   .kk-theme-icon {
-    transition: opacity 0.25s ease, transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+    transition: opacity 0.25s ease, transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
   }
   .kk-theme-button {
     transition: transform 0.12s ease, background-color 0.2s ease;
@@ -740,6 +756,43 @@
   #theme-picker[open] .kk-theme-menu {
     transform-origin: top right;
     animation: kk-menu-in 0.16s ease-out;
+  }
+  .kk-card .kk-tile {
+    transition: transform 0.24s ease-out;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .kk-card:has(.kk-card-link:hover) .kk-tile {
+      transform: scale(1.035);
+    }
+    .dock a:hover svg {
+      transform: translateY(-2px);
+    }
+  }
+  .kk-card:has(.kk-card-link:focus-visible, .kk-card-link:active) .kk-tile {
+    transform: scale(1.035);
+  }
+  .dock a svg,
+  [data-rating] svg,
+  [data-role='plan'] svg,
+  #filters-button svg {
+    transition: transform 0.16s ease-out;
+  }
+  [data-rating][aria-pressed='true'] svg {
+    transform: scale(1.12);
+  }
+  .dock a:active svg,
+  [data-rating]:active svg,
+  [data-role='plan']:active svg,
+  #filters-button:active svg {
+    transition-duration: 0.06s;
+    transform: scale(0.86);
+  }
+  @keyframes kk-check-off {
+    from { stroke-dashoffset: 24; }
+  }
+  .kk-done-mark path {
+    stroke-dasharray: 24;
+    animation: kk-check-off 0.32s ease-out;
   }
   .kk-plan-status[data-flash] {
     border-radius: 0.375rem;

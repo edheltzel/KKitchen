@@ -8,6 +8,10 @@ astro dev --background
 
 Manage the background server with `astro dev stop`, `astro dev status`, and `astro dev logs`.
 
+## Interface
+
+Keep decorative textures behind the content, off photos and controls, and out of forced-colors mode. Put interaction motion in the `prefers-reduced-motion: no-preference` block in `src/styles/global.css`. Check both themes and the 102,400-byte CSS limit with `npm test`.
+
 ## Documentation
 
 Full documentation: https://docs.astro.build
