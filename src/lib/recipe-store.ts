@@ -83,6 +83,9 @@ export const checkRecipe = (input: RecipeInput): ExampleRecipe => {
   const { groups, steps } = input.previous ? input : newStructure(input.ingredients, input.method);
   const ingredients = groups.flatMap((group) => group.items.map((item) => item.text));
   const linked = source && !ingredients.length && !steps.length;
+  if (!input.draft && previous?.source && !source && !ingredients.length && !steps.length) {
+    throw new RecipeRejected('Keep the link or add ingredients and steps before removing it.');
+  }
   if (!input.draft && !linked && ingredients.length === 0) throw new RecipeRejected('A recipe needs at least one ingredient.');
   if (!input.draft && !linked && steps.length === 0) throw new RecipeRejected('A recipe needs at least one step.');
   return {

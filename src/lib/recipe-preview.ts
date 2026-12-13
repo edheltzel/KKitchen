@@ -23,13 +23,13 @@ const download = async (url: URL, signal: AbortSignal, request: typeof fetch, im
     const limit = image ? PHOTO_MAX_BYTES : 512 * 1024;
     const chunks: Uint8Array[] = [];
     let size = 0;
-    while (size < limit) {
+    while (size < limit || (image && size === limit)) {
       const { value, done } = await reader.read();
       if (done) break;
       chunks.push(value.subarray(0, limit - size));
       size += value.byteLength;
     }
-    if (size >= limit) {
+    if (size > limit || (!image && size === limit)) {
       await reader.cancel();
       if (image) return;
     }
@@ -43,6 +43,14 @@ const download = async (url: URL, signal: AbortSignal, request: typeof fetch, im
     return { url, type, data: bytes.buffer, size: bytes.byteLength };
   }
 };
+
+function videoDetails(data: string) {
+  try {
+    return JSON.parse(data)?.__DEFAULT_SCOPE__?.['webapp.video-detail']?.itemInfo?.itemStruct;
+  } catch {
+    return undefined;
+  }
+}
 
 export async function previewRecipe(source: string, request = fetch): Promise<{ title: string; photo?: PhotoUpload }> {
   const url = new URL(source);
@@ -74,7 +82,7 @@ export async function previewRecipe(source: string, request = fetch): Promise<{ 
     });
     parser.end(new TextDecoder().decode(page.data));
     if (videoData && !meta.get('og:image')) {
-      const video = JSON.parse(videoData)?.__DEFAULT_SCOPE__?.['webapp.video-detail']?.itemInfo?.itemStruct;
+      const video = videoDetails(videoData);
       if (typeof video?.video?.cover === 'string') meta.set('og:image', video.video.cover);
       if (typeof video?.desc === 'string') meta.set('og:title', video.desc);
     }
@@ -84,10 +92,15 @@ export async function previewRecipe(source: string, request = fetch): Promise<{ 
     if (name && !/^(instagram$|tiktok$|tiktok - make your day|log in|login|sign in|access denied|just a moment)/i.test(name)) {
       preview.title = name.length > 80 ? Array.from(name).slice(0, 77).join('').replace(/\s+\S*$/, '') + '…' : name;
     }
-    const cover = meta.get('og:image:secure_url') || meta.get('og:image') || meta.get('twitter:image') || meta.get('twitter:image:src');
-    if (cover) {
-      const image = await download(new URL(cover, page.url), controller.signal, request, true);
-      if (image) preview.photo = { type: image.type, size: image.size, data: image.data };
+    const covers = new Set(['og:image:secure_url', 'og:image', 'twitter:image', 'twitter:image:src'].map((key) => meta.get(key)));
+    for (const cover of covers) {
+      if (!cover || !URL.canParse(cover, page.url)) continue;
+      if (controller.signal.aborted) break;
+      const image = await download(new URL(cover, page.url), controller.signal, request, true).catch(() => undefined);
+      if (image) {
+        preview.photo = { type: image.type, size: image.size, data: image.data };
+        break;
+      }
     }
   } catch {
     return preview;

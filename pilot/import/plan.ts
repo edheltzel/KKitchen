@@ -3,7 +3,7 @@ import { recipeFromFile } from '../../src/lib/recipe-file.ts';
 import { PHOTO_KEY, PHOTO_TYPES } from '../../src/lib/recipe-store.ts';
 import type { ExampleRecipe } from '../../src/data/examples.ts';
 
-const MEALS = ['breakfast', 'lunch', 'dinner', 'snack'];
+const MEALS = ['breakfast', 'lunch', 'dinner', 'snack', 'unspecified'];
 const ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 export class ImportRejected extends Error {

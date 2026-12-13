@@ -11,7 +11,7 @@ import PlanSheet from '../components/PlanSheet.astro';
 import UndoBar from '../components/UndoBar.astro';
 import { jsonForScript } from '../scripts/json-script';
 import { backClass, tickBoxClass, tickRowClass } from '../lib/ui';
-import { confirmedTags, exampleTitle, isFixture, recipeMeta, type ExampleRecipe } from '../data/examples';
+import { cardTime, confirmedTags, exampleTitle, isFixture, recipeMeta, type ExampleRecipe } from '../data/examples';
 
 interface Props { recipe: ExampleRecipe; catalog: { id: string; name: string }[] }
 const { recipe, catalog } = Astro.props;
@@ -39,7 +39,7 @@ const tags = confirmedTags(recipe);
       </div>
       <div class="mt-3 md:mt-0">
         <h1 class="text-3xl font-extrabold leading-tight tracking-tight">{title}</h1>
-        <p class="mt-1 font-mono text-[14px] text-kk-muted">{linked ?? recipeMeta(recipe)}</p>
+        <p class="mt-1 font-mono text-[14px] text-kk-muted">{linked ?? recipeMeta(recipe)}{linked && recipe.minutes > 0 && ` · ${cardTime(recipe)}`}</p>
         {recipe.glutenFreePerSource && <p data-role="recipe-label" class="mt-1 text-[13px] text-kk-muted">Gluten-free per the original recipe</p>}
         {tags.length > 0 && (
           <ul class="mt-2 flex flex-wrap gap-2" aria-label="Tags">

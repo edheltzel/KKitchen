@@ -57,6 +57,23 @@ const snapshot = async () => ({
   images: [await image('photos/fried-chicken.jpg')],
 });
 
+test('a saved recipe link with no meal imports alongside written recipes', async () => {
+  const input = await snapshot();
+  const text = `---
+id: reel
+name: Pasta
+source: https://www.instagram.com/reel/abc/
+meal: unspecified
+approved: true
+groups: []
+steps: []
+---
+`;
+  input.pages[1].objects.push({ key: 'saved/reel.md', text });
+  const plan = await planSnapshot(input);
+  assert.equal(plan.recipes.find((r) => r.kitchenId === 'reel').recipe.source, 'https://www.instagram.com/reel/abc/');
+});
+
 test('the three tracked recipes, a saved overlay, and a saved-only recipe keep ids and the winning copy', async () => {
   const plan = await planSnapshot(await snapshot());
   const ids = plan.recipes.map((recipe) => recipe.kitchenId).sort();

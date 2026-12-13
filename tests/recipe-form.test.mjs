@@ -123,6 +123,17 @@ test('TikTok cover and caption are read from public page data when Open Graph is
   assert.deepEqual(preview.photo, photo);
 });
 
+test('a truncated video payload and a stale image do not mask a working alternative', async () => {
+  const html = '<title>Pasta</title><meta property="og:image:secure_url" content="/expired"><meta name="twitter:image" content="/pasta"><script id="__UNIVERSAL_DATA_FOR_REHYDRATION__">{';
+  const preview = await previewRecipe('https://www.tiktok.com/@cook/video/123', async (url) => {
+    if (url.pathname === '/expired') return new Response(null, { status: 404 });
+    if (url.pathname === '/pasta') return new Response(icon, { headers: { 'content-type': 'image/png' } });
+    return new Response(html, { headers: { 'content-type': 'text/html' } });
+  });
+  assert.equal(preview.title, 'Pasta');
+  assert.deepEqual(preview.photo, photo);
+});
+
 test('unavailable covers and private redirects fall back without losing the link', async () => {
   const source = 'https://www.instagram.com/reel/abc/';
   for (const response of [new Response(null, { status: 403 }), Response.redirect('https://127.0.0.1/'),
