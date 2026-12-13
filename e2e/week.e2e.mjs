@@ -196,10 +196,13 @@ try {
   check('a wrapped confirmation stays above Add on narrow phones',
     (await visible('#undo-bar')) && message.y + message.h <= addIcon.y && message.y >= (await rect('#undo-bar')).y,
     JSON.stringify({ message, addIcon }));
+  check('a confirmation that fits adds no tab stop', await ev("document.querySelector('#undo-text').tabIndex < 0"));
   await ev("document.querySelector('#undo-text').textContent = 'Planned ' + 'long name '.repeat(100) + 'for Wed'");
   const undo = await rect('#undo-button');
   check('a very long confirmation keeps Undo visible and usable',
     undo.y >= 0 && undo.y + undo.h <= addIcon.y && undo.h >= 44 && undo.w >= 44, JSON.stringify(undo));
+  check('a scrollable confirmation can be reached with the keyboard',
+    await waitFor("document.querySelector('#undo-text').tabIndex === 0", 600));
 } catch (e) {
   h.results.push({ name: 'script ran to the end', ok: false, detail: String(e?.message ?? e) });
 } finally {
