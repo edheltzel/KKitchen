@@ -48,7 +48,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     if (!editing && (taken.has(id) || etag !== undefined)) throw new RecipeRejected('A recipe already uses this ID. Please choose a different ID.');
     const structure = existing
       ? { previous: existing, ...await readRecipeEdit(existing, form) }
-      : { ingredients: text('ingredients'), method: form.has('method') ? text('method') : stepsText(form) };
+      : { addedBy: locals.person, ingredients: text('ingredients'), method: form.has('method') ? text('method') : stepsText(form) };
     const canImport = source && !photo && (!existing?.photo || (existing.importedPhoto && source !== existing.source));
     const cover = canImport ? (preview ?? await previewRecipe(source)).photo : undefined;
     const recipe = await store.save({

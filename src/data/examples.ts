@@ -1,6 +1,7 @@
 // EXAMPLE DATA ONLY. These are obvious placeholders, not real family recipes: a TEST FIXTURE.
 // Every title starts with EXAMPLE_PREFIX so nothing here can be mistaken for real content.
 // The site ships the real recipes (recipes.ts). Only a build run with KK_DATA=fixture (npm test) uses these examples.
+import type { Person } from '../scripts/ratings.ts';
 import { recipesFromFiles } from '../lib/recipes.ts';
 
 export const EXAMPLE_PREFIX = 'Example recipe: ';
@@ -33,6 +34,7 @@ export interface Step {
 
 export interface ExampleRecipe {
   id: string;
+  addedBy?: Person;
   /** Short dish name without the prefix. */
   name: string;
   minutes: number;

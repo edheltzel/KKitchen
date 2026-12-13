@@ -20,6 +20,8 @@ On mobile, keep the last recipe control above the dock when the browser toolbar 
 
 Keep recipe links in the existing `source` field. Save link publishes directly to Recipes without a name, ingredients or steps. Keep the original URL even if preview metadata is unavailable. Never replace a user-uploaded photo with a preview. An omitted field preserves the link; an empty field clears it on a written recipe. A published card must retain either a link or a written recipe.
 
+Only new recipes take `addedBy` from `locals.person`. Keep it unchanged through edits and draft publication. Show known creators only above Ratings on the recipe detail.
+
 ## Documentation
 
 Full documentation: https://docs.astro.build

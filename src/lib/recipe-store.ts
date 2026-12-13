@@ -15,7 +15,7 @@ export type RecipeInput = {
   photo?: PhotoUpload;
   importedPhoto?: boolean;
   draft?: boolean;
-} & ({ ingredients: string; method: string; previous?: never } | (RecipeStructure & { previous: ExampleRecipe }));
+} & ({ ingredients: string; method: string; addedBy?: ExampleRecipe['addedBy']; previous?: never } | (RecipeStructure & { previous: ExampleRecipe }));
 
 export interface PhotoUpload {
   type: string;
@@ -89,7 +89,7 @@ export const checkRecipe = (input: RecipeInput): ExampleRecipe => {
   if (!input.draft && !linked && ingredients.length === 0) throw new RecipeRejected('A recipe needs at least one ingredient.');
   if (!input.draft && !linked && steps.length === 0) throw new RecipeRejected('A recipe needs at least one step.');
   return {
-    ...(previous ?? {}),
+    ...(input.previous ?? (input.addedBy && { addedBy: input.addedBy })),
     id: input.id,
     name: input.name.trim(),
     source,

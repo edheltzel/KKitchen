@@ -9,6 +9,7 @@ import RecipeTile from './RecipeTile.astro';
 import PlanBlock from '../components/PlanBlock.astro';
 import PlanSheet from '../components/PlanSheet.astro';
 import UndoBar from '../components/UndoBar.astro';
+import { PEOPLE, PERSON_LABEL } from '../scripts/ratings';
 import { jsonForScript } from '../scripts/json-script';
 import { backClass, tickBoxClass, tickRowClass } from '../lib/ui';
 import { cardTime, confirmedTags, exampleTitle, isFixture, recipeMeta, type ExampleRecipe } from '../data/examples';
@@ -18,6 +19,7 @@ const { recipe, catalog } = Astro.props;
 const title = exampleTitle(recipe);
 const linked = recipe.source && !recipe.steps.length ? sourceLabel(recipe.source) : undefined;
 const tags = confirmedTags(recipe);
+const creator = PEOPLE.find((person) => person === recipe.addedBy);
 ---
 <Base title={`${title} · Kris's Kitchen`} active="recipes" wide>
   <div class="flex items-center justify-between gap-2">
@@ -102,6 +104,7 @@ const tags = confirmedTags(recipe);
     )}
 
     <section aria-labelledby="ratings-title" class="mt-8">
+      {creator && <p class="mb-1 text-[13px] text-kk-muted">Added by {PERSON_LABEL[creator]}</p>}
       <h2 id="ratings-title" class="text-xl font-extrabold">Ratings</h2>
       <RatingBlock title={title} part="status" />
       <MePicker />
