@@ -1,0 +1,16 @@
+---
+import type { ExampleRecipe } from '../data/examples';
+
+interface Props {
+  recipe: Pick<ExampleRecipe, 'name' | 'photo'>;
+  class: string;
+  loading?: 'lazy' | 'eager';
+}
+
+const { recipe, class: className, loading = 'lazy' } = Astro.props;
+---
+
+<span class:list={['kk-tile relative', className]} aria-hidden="true">
+  <span class="kk-tile-letter">{recipe.name.charAt(0).toUpperCase()}</span>
+  {recipe.photo && <img src={`/${recipe.photo}`} alt="" loading={loading} decoding="async" class="kk-tile-photo" />}
+</span>

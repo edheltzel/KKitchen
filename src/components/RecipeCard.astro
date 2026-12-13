@@ -1,5 +1,6 @@
 ---
 import RatingBlock from './RatingBlock.astro';
+import RecipeTile from './RecipeTile.astro';
 import PlanBlock from './PlanBlock.astro';
 import { recipeHref } from '../lib/recipe-links';
 import { cardTime, confirmedTags, exampleTitle, isFixture, type ExampleRecipe } from '../data/examples';
@@ -13,11 +14,12 @@ interface Props {
 
 const { recipe, href = recipeHref(recipe.id), startHidden = false } = Astro.props;
 const tags = confirmedTags(recipe);
+const title = exampleTitle(recipe);
 
 export const prerender = true;
 ---
 
-<article class="card card-border kk-card relative overflow-hidden border-base-300 bg-kk-card shadow-sm" data-example hidden={startHidden || undefined}
+<article class="card card-border kk-card border-base-300 bg-kk-card" data-example hidden={startHidden || undefined}
   data-id={recipe.id}
   data-name={recipe.name}
   data-ingredients={recipe.ingredients.join('|')}
@@ -27,17 +29,20 @@ export const prerender = true;
   data-source-stated={recipe.glutenFreePerSource ? '' : undefined}
 >
   <figure class="relative">
-    <div class="kk-tile relative aspect-[4/3] w-full" aria-hidden="true">
-      <span class="kk-tile-letter">{recipe.name.charAt(0)}</span>
-      {recipe.photo && <img src={`/${recipe.photo}`} alt="" loading="lazy" decoding="async" class="kk-tile-photo" />}
-    </div>
+    <RecipeTile recipe={recipe} class="aspect-[5/4] w-full" />
     <span data-role="family-badge" hidden class="badge badge-primary absolute bottom-2 left-2 font-bold">★ Family favorite</span>
   </figure>
   {isFixture && <span class="badge badge-neutral absolute right-2 top-2 font-bold">Example</span>}
-  <div class="card-body gap-1 p-3">
-    <h2 class="card-title text-[15px] leading-tight"><a href={href} class="kk-card-link">{exampleTitle(recipe)}</a></h2>
-    <p class="font-mono text-[13px] text-kk-muted">{cardTime(recipe)}{tags.length > 0 && ` · ${tags.join(', ')}`}</p>
-    <RatingBlock title={exampleTitle(recipe)} />
-    <PlanBlock title={exampleTitle(recipe)} />
+  <div class="card-body gap-1 p-3 sm:p-4">
+    <h2 class="card-title text-lg leading-tight sm:text-xl"><a href={href} class="kk-card-link">{title}</a></h2>
+    <p class="flex items-start gap-1.5 text-[13px] font-medium tabular-nums text-kk-muted">
+      <svg class="mt-0.5 size-4 shrink-0" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />
+      </svg>
+      <span>{cardTime(recipe)}{tags.length > 0 && ` · ${tags.join(', ')}`}</span>
+    </p>
+    <PlanBlock title={title} part="status" />
+    <RatingBlock title={title} />
+    <PlanBlock title={title} part="card-button" />
   </div>
 </article>

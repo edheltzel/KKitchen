@@ -2,6 +2,7 @@
 import { env } from 'cloudflare:workers';
 import Base from '../layouts/Base.astro';
 import RecipeCard from '../components/RecipeCard.astro';
+import { recipeGridClass } from '../lib/ui';
 import MePicker from '../components/MePicker.astro';
 import PlanSheet from '../components/PlanSheet.astro';
 import Banners from '../components/Banners.astro';
@@ -14,11 +15,11 @@ const lists = [['family', 'Family'], ['ed', 'Ed loved'], ['kristina', 'Kristina 
 for (const [name, value] of Object.entries(liveRecipeHeaders)) Astro.response.headers.set(name, value);
 ---
 
-<Base title="Favorites · Kris's Kitchen" active="favorites">
+<Base title="Favorites · Kris's Kitchen" active="favorites" wide>
   <h1 class="text-3xl font-extrabold tracking-tight">Favorites</h1>
   <div id="lists" class="tabs tabs-box mt-3 w-fit max-w-full flex-nowrap" role="tablist" aria-label="Favorites lists">
     {lists.map(([id, label], i) => (
-      <button type="button" role="tab" id={`list-${id}`} class="tab px-4 text-[15px] font-bold hover:text-kk-accent active:bg-base-300" data-list={id} aria-selected={i === 0 ? 'true' : 'false'} aria-controls="recipe-grid" tabindex={i === 0 ? 0 : -1}>{label}</button>
+      <button type="button" role="tab" id={`list-${id}`} class="tab px-3 text-[15px] font-bold hover:text-kk-accent active:bg-base-300" data-list={id} aria-selected={i === 0 ? 'true' : 'false'} aria-controls="recipe-grid" tabindex={i === 0 ? 0 : -1}>{label}</button>
     ))}
   </div>
   {isFixture && <p class="mt-1 text-[13px] text-kk-muted">Example recipes only: placeholder content, not real recipes.</p>}
@@ -27,7 +28,7 @@ for (const [name, value] of Object.entries(liveRecipeHeaders)) Astro.response.he
     <p id="empty-message" class="text-[16px] font-semibold">A Family favorite is a recipe both Ed and Kristina loved.</p>
     <a href="/" class="btn btn-primary mt-4 self-center rounded-full px-6">Recipes</a>
   </div>
-  <div id="recipe-grid" role="tabpanel" aria-labelledby="list-family" class="kk-favorites mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:gap-5">
+  <div id="recipe-grid" role="tabpanel" aria-labelledby="list-family" class={recipeGridClass}>
     {catalog.map(({ recipe, saved }) => (
       <RecipeCard recipe={recipe} href={saved ? `/recipe/saved/${recipe.id}/` : undefined} startHidden />
     ))}

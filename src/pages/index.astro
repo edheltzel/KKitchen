@@ -2,6 +2,7 @@
 import Base from '../layouts/Base.astro';
 import SearchBar from '../components/SearchBar.astro';
 import RecipeCard from '../components/RecipeCard.astro';
+import { recipeGridClass } from '../lib/ui';
 import FilterTray from '../components/FilterTray.astro';
 import PlanSheet from '../components/PlanSheet.astro';
 import Banners from '../components/Banners.astro';
@@ -18,20 +19,23 @@ const count = recipes.length;
 for (const [name, value] of Object.entries(liveRecipeHeaders)) Astro.response.headers.set(name, value);
 ---
 
-<Base active="recipes">
-  <div class="flex items-start justify-between gap-3">
+<Base active="recipes" wide>
+  <header class="flex items-center justify-between gap-3 sm:mt-3">
     <h1><Logo /></h1>
     <ThemePicker />
+  </header>
+  <div class="flex flex-wrap items-center gap-x-3">
+    <p id="recipe-count" aria-live="polite" class="mt-3 font-bold text-kk-accent">{count} {count === 1 ? 'recipe' : 'recipes'}</p>
+    <span class="mt-3 flex-1 border-b-2 border-dotted border-kk-muted/30" aria-hidden="true"></span>
+    <MePicker />
   </div>
-  <p id="recipe-count" aria-live="polite" class="mt-1 text-[14px] font-semibold text-kk-accent">{count} recipes</p>
   {isFixture && <p class="mt-1 text-[13px] text-kk-muted">Example recipes only: placeholder content, not real recipes.</p>}
-  <MePicker />
   <div id="chips" class="mt-3 flex flex-wrap gap-2" hidden></div>
   <div id="empty" hidden class="card card-border mt-6 border-base-300 bg-kk-card p-5 text-center">
     <p id="empty-message" class="text-[16px] font-semibold"></p>
     <button type="button" id="clear-all" class="btn btn-primary mt-4 min-h-11 self-center rounded-full px-6">Clear</button>
   </div>
-  <div id="recipe-grid" class="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-5">
+  <div id="recipe-grid" class={recipeGridClass}>
     {recipes.map((recipe) => <RecipeCard recipe={recipe} />)}
   </div>
   <FilterTray recipes={recipes} />

@@ -43,6 +43,8 @@ try {
   await sleep(550);
   check("a bar takes the tab bar's place and says what was planned, with Undo", (await visible('#undo-bar')) && (await text('#undo-text')) === 'Tomato Soup planned for Tuesday', await text('#undo-text'));
   check('picking Tuesday closes the sheet, saves it, and the card says where it is', !(await ev("document.querySelector('#plan-sheet').open")) && (await saved()).entries[TUE].recipeId === 'example-3' && (await status('example-3')) === 'On Tue', await status('example-3'));
+  const ratingTop = async (id) => (await rect(`${card(id)} .join`)).y;
+  check('a plan note keeps neighboring rating controls aligned', Math.abs(await ratingTop('example-3') - await ratingTop('example-4')) < 1);
   check('planning does not change the address or add a Back step', (await ev('location.search')) === '' && (await ev('history.length')) === historyBefore);
 
   await click(`${card('example-1')} [data-role="plan"]`);

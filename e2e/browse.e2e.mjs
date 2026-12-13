@@ -152,6 +152,9 @@ try {
   await ev('localStorage.clear()');
   await goto('/');
   check('ratings: nobody picked yet: the hint shows and the rating buttons are still enabled (only "unavailable" disables them)', (await visible('#me-hint')) && (await ev("[...document.querySelectorAll('[data-rating]')].every((b) => !b.disabled)")));
+  const visibleRatings = () => ev(`[...document.querySelectorAll('article[data-id="example-1"] .kk-rate-status p')]
+    .filter((p) => p.checkVisibility()).map((p) => p.textContent).join('|')`);
+  check('cards show one line until someone rates the recipe', (await visibleRatings()) === 'Not rated yet');
   const pickerInView = () => ev("(() => { const r = document.querySelector('#me-picker').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })()");
   await ev('window.scrollTo(0, 99999)');
   await sleep(100);
@@ -171,10 +174,12 @@ try {
   await click(rb('example-1', 'loved'));
   check('Ed taps Loved it: pressed, status line says so, no favorite yet', (await pressed(rb('example-1', 'loved'))) === 'true' && (await status('example-1', 'ed')) === 'Ed: Loved it' && (await status('example-1', 'kristina')) === 'Kristina: not rated yet' && !(await badge('example-1')), `${await status('example-1', 'ed')}`);
   check('Family favorite badge is NOT shown with only one Loved it', !(await badge('example-1')));
+  check('only the submitted rating is shown', (await visibleRatings()) === 'Ed: Loved it');
   await choose('[data-me]', 'kristina');
   check('picker is changeable: Kristina now chosen, Ed\'s Loved it not shown as hers', (await ev("document.querySelector('[data-me]').value")) === 'kristina' && (await pressed(rb('example-1', 'loved'))) === 'false');
   await click(rb('example-1', 'not-for-us'));
   check('Kristina taps Not for us: no favorite', (await pressed(rb('example-1', 'not-for-us'))) === 'true' && !(await badge('example-1')) && (await status('example-1', 'kristina')) === 'Kristina: Not for us');
+  check('each person keeps a line when both have rated', (await visibleRatings()) === 'Ed: Loved it|Kristina: Not for us');
   await click(rb('example-1', 'loved'));
   check('Kristina switches to Loved it: both loved, so the Family favorite badge appears', (await badge('example-1')) && (await text('article[data-id="example-1"] [data-role="family-badge"]')).includes('Family favorite') && !(await visible('#undo-bar')), await text('article[data-id="example-1"] [data-role="family-badge"]'));
   const entries = await saved();
@@ -325,6 +330,18 @@ try {
   check('garbled ratings value: treated as empty, no banner, no crash', !(await visible('#ratings-unavailable')) && (await status('example-1', 'ed')) === 'Ed: not rated yet' && !(await badge('example-1')));
   await click(rb('example-6', 'loved'));
   check('rating still works after a garbled value (it is overwritten)', (await saved())['example-6'].ed.value === 'loved');
+
+  for (const width of [320, 360, 768, 1024]) {
+    await send('Emulation.setDeviceMetricsOverride', { width, height: PHONE_HEIGHT, deviceScaleFactor: 1, mobile: width < 768 });
+    const groups = await readRatingGroups(ev, '#recipe-grid > article');
+    const layout = await ev(`(() => {
+      const grid = document.querySelector('#recipe-grid');
+      return { width: grid.clientWidth, page: document.documentElement.scrollWidth };
+    })()`);
+    check(`${width}px: recipe grid uses the available width and keeps all rating targets at least 44px`,
+      layout.page <= width && layout.width >= width - 64 && groups.length === 6 && groups.every(ratingButtonsFit),
+      JSON.stringify({ ...layout, first: groups[0] }));
+  }
 } catch (e) {
   h.results.push({ name: 'script ran to the end', ok: false, detail: String(e?.message ?? e) });
 } finally {

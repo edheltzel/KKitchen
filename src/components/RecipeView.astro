@@ -4,6 +4,7 @@ import Banners from '../components/Banners.astro';
 import TicksBanner from '../components/TicksBanner.astro';
 import MePicker from '../components/MePicker.astro';
 import RatingBlock from '../components/RatingBlock.astro';
+import RecipeTile from './RecipeTile.astro';
 import PlanBlock from '../components/PlanBlock.astro';
 import PlanSheet from '../components/PlanSheet.astro';
 import UndoBar from '../components/UndoBar.astro';
@@ -30,10 +31,7 @@ const tags = confirmedTags(recipe);
   <article id="recipe" data-id={recipe.id} data-name={recipe.name} class="mt-1">
     <header class="md:grid md:grid-cols-2 md:items-start md:gap-8">
       <div class="relative">
-        <div class="kk-tile kk-hero relative" aria-hidden="true">
-          <span class="kk-tile-letter">{recipe.name.charAt(0)}</span>
-          {recipe.photo && <img src={`/${recipe.photo}`} alt="" decoding="async" class="kk-tile-photo" />}
-        </div>
+        <RecipeTile recipe={recipe} class="kk-hero" loading="eager" />
         <span data-role="family-badge" hidden class="badge badge-primary absolute bottom-2 left-2 font-bold">★ Family favorite</span>
         {isFixture && <span class="badge badge-neutral absolute right-2 top-2 font-bold">Example</span>}
       </div>

@@ -175,6 +175,9 @@ try {
   await goto('/week/');
   const rm = `${dinner(TUE)} button[aria-label^="Remove "]`;
   const box = await rect(rm), cardBox = await rect(`${dinner(TUE)} [data-role="card"]`);
+  const nameBox = await rect(`${dinner(TUE)} [data-role="change"]`);
+  check('the dinner name has the width of its day below the thumbnail and Remove button',
+    nameBox.w >= cardBox.w - 24 && nameBox.y >= box.y + box.h, JSON.stringify({ nameBox, cardBox, box }));
   check('on desktop the Remove icon button is at least 44 by 44 and the page does not scroll sideways', box.w >= 44 && box.h >= 44 && (await ev('document.documentElement.scrollWidth <= innerWidth')), JSON.stringify(box));
   check('and it sits inside its card', box.x >= cardBox.x && box.y >= cardBox.y && box.x + box.w <= cardBox.x + cardBox.w && box.y + box.h <= cardBox.y + cardBox.h, JSON.stringify({ box, cardBox }));
   await ev(`document.querySelector('${dinner(TUE)} [data-role="change"]').focus()`);

@@ -6,7 +6,7 @@ interface Props {
 }
 
 const { inline = false } = Astro.props;
-const selectClass = 'select min-h-11 w-auto min-w-36 font-semibold hover:bg-base-200 active:bg-base-300';
+const selectClass = 'select min-h-11 w-auto min-w-28 bg-kk-card text-base font-semibold hover:bg-base-200 active:bg-base-300';
 
 export const prerender = true;
 ---
@@ -24,7 +24,7 @@ export const prerender = true;
   </div>
 ) : (
   <div id="me-picker" class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
-    <label class="flex items-center gap-3">
+    <label class="flex items-center gap-2">
       <span class="kk-picker-label">Rating as</span>
       <select class={selectClass} data-me>
         <option value="" disabled selected>Pick a person</option>

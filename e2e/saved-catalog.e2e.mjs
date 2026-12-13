@@ -96,7 +96,7 @@ try {
   check('The already planned dinner keeps its place and takes its saved name', (await text(name(0))) === savedNames[0], await text(name(0)));
   await click(add(1));
   assert.ok(await waitFor('document.querySelector("#add-sheet").open'), 'the dinner picker opens');
-  compareNames('The open dinner picker shows both saved names', await Promise.all([chicken, salad].map((id) => text(`${option(id)} span:first-child`))));
+  compareNames('The open dinner picker shows both saved names', await Promise.all([chicken, salad].map((id) => text(`${option(id)} [data-role="name"]`))));
   if (await ev(exists(option(salad)))) {
     await click(option(salad));
     await goto('/week/?week=2026-10-29', exists(name(0)));

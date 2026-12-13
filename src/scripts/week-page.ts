@@ -15,7 +15,13 @@ const live = $('#week-live');
 const recipes = new Map(
   [...sheet.querySelectorAll<HTMLButtonElement>('button[data-id]')].map((button) => [
     button.dataset.id!,
-    { id: button.dataset.id!, name: button.dataset.name!, button, where: button.querySelector<HTMLElement>('[data-role="where"]')! },
+    {
+      id: button.dataset.id!,
+      name: button.dataset.name!,
+      button,
+      tile: button.querySelector<HTMLElement>('.kk-week-tile')!,
+      where: button.querySelector<HTMLElement>('[data-role="where"]')!,
+    },
   ]),
 );
 const nameOf = (id: string) => recipes.get(id)?.name ?? 'a recipe';
@@ -78,12 +84,8 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, ro
 };
 
 function dinnerCell(day: WeekDay, recipeId: string, note: string | null, disabled: boolean): HTMLElement {
-  const name = nameOf(recipeId);
+  const { name, tile } = recipes.get(recipeId)!;
   const card = el('div', 'kk-week-card', 'card');
-  const tile = el('span', 'kk-tile kk-week-tile');
-  const letter = el('span', 'kk-tile-letter kk-week-letter');
-  letter.textContent = name.slice(0, 1).toUpperCase();
-  tile.append(letter);
   const words = el('button', 'kk-week-text -my-1 rounded-field px-2 hover:bg-base-200 active:bg-base-300', 'change');
   words.type = 'button';
   words.disabled = disabled;
@@ -102,7 +104,7 @@ function dinnerCell(day: WeekDay, recipeId: string, note: string | null, disable
   remove.disabled = disabled;
   remove.setAttribute('aria-label', `Remove ${name} from ${day.long}`);
   remove.append(trashIcon());
-  card.append(tile, words, remove);
+  card.append(tile.cloneNode(true), words, remove);
   // The red area under the card: a swipe slides the card left to show it. Not in the tab order, because the outlined
   // Remove icon button does the same job for keyboards and screen readers.
   const reveal = el('button', 'kk-week-reveal', 'reveal');

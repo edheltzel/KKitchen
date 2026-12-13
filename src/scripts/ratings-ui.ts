@@ -54,6 +54,7 @@ export function mountRatings({
     id: el.dataset.id!,
     badge: el.querySelector<HTMLElement>('[data-role="family-badge"]')!,
     buttons: [...el.querySelectorAll<HTMLButtonElement>('button[data-rating]')],
+    unrated: el.querySelector<HTMLElement>('[data-unrated]'),
     lines: PEOPLE.map((person) => ({ person, el: el.querySelector<HTMLElement>(`[data-person="${person}"]`)! })),
   }));
 
@@ -103,8 +104,10 @@ export function mountRatings({
     for (const card of cards) {
       for (const line of card.lines) {
         const value = ratings ? ratingOf(ratings, card.id, line.person) : null;
+        if (card.unrated) line.el.hidden = !unavailable && !value;
         line.el.textContent = `${PERSON_LABEL[line.person]}: ${unavailable ? 'unavailable' : value ? RATING_LABEL[value] : 'not rated yet'}`;
       }
+      if (card.unrated) card.unrated.hidden = card.lines.some((line) => !line.el.hidden);
       for (const button of card.buttons) {
         const mine = me && ratings ? ratingOf(ratings, card.id, me) : null;
         button.setAttribute('aria-pressed', String(mine === button.dataset.rating));
