@@ -1,6 +1,7 @@
 ---
 import { env } from 'cloudflare:workers';
 import Base from '../../../layouts/Base.astro';
+import RecipeSource from '../../../components/RecipeSource.astro';
 import RecipeEditRows from '../../../components/RecipeEditRows.astro';
 import { backClass } from '../../../lib/ui';
 import { editGroups, recipeEditVersion } from '../../../lib/recipe-edit';
@@ -35,10 +36,12 @@ const steps = recipe.steps.map((step, index) => ({ key: String(index), text: ste
       <span class="text-[13px] font-bold">Name</span>
       <input name="name" required value={recipe.name} class="input input-bordered h-12 w-full" />
     </label>
+    <RecipeSource source={recipe.source} />
     <div class="grid grid-cols-2 gap-3">
       <label class="grid gap-1">
         <span class="text-[13px] font-bold">Meal</span>
         <select name="meal" class="select select-bordered h-12 w-full">
+          {recipe.meal === 'unspecified' && <option value="unspecified" selected>Not set</option>}
           {meals.map((meal) => <option value={meal} selected={meal === recipe.meal}>{meal}</option>)}
         </select>
       </label>
@@ -95,9 +98,8 @@ const steps = recipe.steps.map((step, index) => ({ key: String(index), text: ste
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     if (form.dataset.saving === 'on') return;
-    const name = form.querySelector<HTMLInputElement>('[name="name"]')!;
-    if (!name.checkValidity()) {
-      name.reportValidity();
+    const fields = form.querySelectorAll<HTMLInputElement>('[name="name"], [name="source"]');
+    if (![...fields].every((field) => field.reportValidity())) {
       return;
     }
     form.dataset.saving = 'on';

@@ -5,6 +5,7 @@ import { liveRecipeHeaders, recipesFor } from '../../lib/live-recipes';
 
 const recipe = (await recipesFor(env.RECIPES)).find((item) => item.id === Astro.params.id);
 if (!recipe) return new Response(null, { status: 404, headers: liveRecipeHeaders });
+if (recipe.source && !recipe.steps.length) return Astro.redirect(`/recipe/${recipe.id}/`);
 for (const [name, value] of Object.entries(liveRecipeHeaders)) Astro.response.headers.set(name, value);
 ---
 

@@ -11,7 +11,9 @@ export type RecipeInput = {
   name: string;
   minutes: number;
   meal: string;
+  source?: string;
   photo?: PhotoUpload;
+  importedPhoto?: boolean;
   draft?: boolean;
 } & ({ ingredients: string; method: string; previous?: never } | (RecipeStructure & { previous: ExampleRecipe }));
 
@@ -62,21 +64,32 @@ const newStructure = (ingredients: string, method: string): RecipeStructure => (
   steps: lines(method).map((text) => ({ text })),
 });
 
+export function recipeSource(value?: string) {
+  const source = value?.trim() || undefined;
+  if (source && (!/^https?:\/\//i.test(source) || !URL.canParse(source))) {
+    throw new RecipeRejected('Enter a recipe link starting with https:// or http://.');
+  }
+  return source;
+}
+
 export const checkRecipe = (input: RecipeInput): ExampleRecipe => {
   if (!input.name.trim()) throw new RecipeRejected('A recipe needs a name.');
   if (!ID.test(input.id)) throw new RecipeRejected('A recipe needs an id of lowercase letters, numbers and dashes.');
-  if (!MEALS.includes(input.meal)) throw new RecipeRejected('A recipe needs a meal: breakfast, lunch, dinner or snack.');
+  if (input.meal !== 'unspecified' && !MEALS.includes(input.meal)) throw new RecipeRejected('A recipe needs a meal: breakfast, lunch, dinner or snack.');
   if (!Number.isFinite(input.minutes) || input.minutes < 0) throw new RecipeRejected('Total minutes must be zero or more.');
   const previous = input.previous;
+  const source = recipeSource(input.source ?? previous?.source);
   const prep = Math.min(previous?.prep ?? 0, input.minutes);
   const { groups, steps } = input.previous ? input : newStructure(input.ingredients, input.method);
   const ingredients = groups.flatMap((group) => group.items.map((item) => item.text));
-  if (!input.draft && ingredients.length === 0) throw new RecipeRejected('A recipe needs at least one ingredient.');
-  if (!input.draft && steps.length === 0) throw new RecipeRejected('A recipe needs at least one step.');
+  const linked = source && !ingredients.length && !steps.length;
+  if (!input.draft && !linked && ingredients.length === 0) throw new RecipeRejected('A recipe needs at least one ingredient.');
+  if (!input.draft && !linked && steps.length === 0) throw new RecipeRejected('A recipe needs at least one step.');
   return {
     ...(previous ?? {}),
     id: input.id,
     name: input.name.trim(),
+    source,
     minutes: input.minutes,
     meal: input.meal as ExampleRecipe['meal'],
     ingredients,
@@ -179,10 +192,14 @@ export const createRecipeStore = (bucket: RecipeBucket) => ({
   },
   async save(input: RecipeInput, etag?: string): Promise<ExampleRecipe> {
     const checked = checkRecipe(input);
+    if (checked.importedPhoto && checked.source !== input.previous?.source) {
+      delete checked.photo;
+      delete checked.importedPhoto;
+    }
     const photo = input.photo;
     const photoKey = photo && `photos/${checked.id}-${crypto.randomUUID()}.${checkPhoto(photo)}`;
     if (photo && photoKey) await bucket.put(photoKey, photo.data, { httpMetadata: { contentType: photo.type } });
-    const recipe = photoKey ? { ...checked, photo: photoKey } : checked;
+    const recipe = photoKey ? { ...checked, photo: photoKey, importedPhoto: input.importedPhoto } : checked;
     const onlyIf = etag === undefined ? { etagDoesNotMatch: '*' } : { etagMatches: etag };
     const written = await bucket.put(`${recipe.id}.md`, fileFor(recipe), { onlyIf });
     if (written === null) {

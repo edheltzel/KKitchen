@@ -18,6 +18,8 @@ Allow for a scrollbar when sizing the recipe grid. Keep wrapped Undo text above 
 
 On mobile, keep the last recipe control above the dock when the browser toolbar returns. Check both recipes with an original link and recipes ending at the person picker in `e2e/recipe.e2e.mjs`.
 
+Keep recipe links in the existing `source` field. Save link publishes directly to Recipes without a name, ingredients or steps. Keep the original URL even if preview metadata is unavailable. Never replace a user-uploaded photo with a preview. An omitted field preserves the link; an empty field clears it.
+
 ## Documentation
 
 Full documentation: https://docs.astro.build

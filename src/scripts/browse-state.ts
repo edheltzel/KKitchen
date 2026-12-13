@@ -86,7 +86,7 @@ function matchesRecipe(recipe: Searchable, state: BrowseState, ratings: Ratings 
   if (!words.every((w) => name.includes(w) || ingredients.some((i) => i.includes(w)))) return false;
   if (state.meal.length && !state.meal.includes(recipe.meal)) return false;
   // A chip reads "N min or less", so a recipe that takes exactly N minutes still matches.
-  if (state.time.length && recipe.minutes > Math.max(...state.time.map(Number))) return false;
+  if (state.time.length && (!Number.isFinite(recipe.minutes) || recipe.minutes > Math.max(...state.time.map(Number)))) return false;
   if (!state.diet.every((d) => recipe.diet.includes(d))) return false;
   if (state.source.length && recipe.sourceStated !== true) return false;
   if (ratings && state.who.length) {

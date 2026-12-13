@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import { previewRecipe } from '../src/lib/recipe-preview.ts';
 import { createRecipeStore, savedRecipeLink } from '../src/lib/recipe-store.ts';
 import { readRecipeEdit, recipeEditVersion } from '../src/lib/recipe-edit.ts';
 
@@ -43,6 +44,38 @@ const soup = {
   method: 'Chop the onion.\nSimmer everything.',
 };
 
+test('a name and link are enough for a draft; publishing can replace the link and editing can clear it', async () => {
+  const bucket = memoryBucket();
+  const store = createRecipeStore(bucket);
+  const source = 'https://www.instagram.com/reel/abc/?igsh=ABC&x=1';
+  const read = async () => (await store.list()).find(({ id }) => id === soup.id);
+  await store.save({ ...soup, draft: true, source: ' ' + source + ' ', ingredients: '', method: '' });
+  const draft = await read();
+  assert.equal(draft.source, source);
+  assert.equal(draft.approved, false);
+  const form = await editForm(draft);
+  form.append('ingredient-0:', 'Tomatoes');
+  form.append('step:', 'Simmer.');
+  const video = 'https://vm.tiktok.com/ABC/';
+  const edit = { id: soup.id, name: soup.name, minutes: 30, meal: soup.meal };
+  const etag = async () => (await bucket.head(soup.id + '.md')).etag;
+  await store.save({ ...edit, previous: draft, ...await readRecipeEdit(draft, form), source: video }, await etag());
+  const published = await read();
+  assert.equal(published.source, video);
+  assert.equal(published.approved, true);
+  await store.save({ ...edit, previous: published, ...await readRecipeEdit(published, await editForm(published)), source: '' }, await etag());
+  assert.equal((await read()).source, undefined);
+});
+
+test('invalid recipe links never reach storage', async () => {
+  const bucket = memoryBucket();
+  const store = createRecipeStore(bucket);
+  for (const source of ['javascript:alert(1)', 'not a URL', 'https://', 'data:text/html,hello']) {
+    await assert.rejects(store.save({ ...soup, source }), /link/i);
+  }
+  assert.equal(bucket.objects.size, 0);
+});
+
 test('saving a new recipe makes it available to read back', async () => {
   const bucket = memoryBucket();
   const store = createRecipeStore(bucket);
@@ -57,6 +90,50 @@ test('saving a new recipe makes it available to read back', async () => {
 
 const icon = await readFile(new URL('../public/apple-touch-icon.png', import.meta.url));
 const photo = { type: 'image/png', size: icon.byteLength, data: Uint8Array.from(icon).buffer };
+
+test('pasting a shared link publishes a real card with a local copy of the preview', async () => {
+  const source = 'https://vm.tiktok.com/short/';
+  const calls = [];
+  const preview = await previewRecipe(source, async (url, options) => {
+    assert.equal(options.redirect, 'manual');
+    calls.push(String(url));
+    if (calls.length === 1) return Response.redirect('https://www.tiktok.com/@cook/video/123');
+    if (calls.length === 2) return new Response('<meta property="og:title" content="Rice &amp; beans"><meta property="og:image" content="/cover.png?a=b&amp;c=d">', { headers: { 'content-type': 'text/html' } });
+    return new Response(icon, { headers: { 'content-type': 'image/png' } });
+  });
+  assert.equal(calls[2], 'https://www.tiktok.com/cover.png?a=b&c=d');
+  const bucket = memoryBucket();
+  const store = createRecipeStore(bucket);
+  const saved = await store.save({ id: 'rice', name: preview.title, source, photo: preview.photo, ingredients: '', method: '', meal: 'unspecified', minutes: 0 });
+  const recipe = (await store.list()).find((item) => item.id === saved.id);
+  assert.equal(recipe.approved, true);
+  assert.equal(recipe.name, 'Rice & beans');
+  assert.equal(recipe.source, source);
+  assert.deepEqual(bucket.objects.get(recipe.photo), photo.data);
+  assert.equal(recipe.steps.length, 0);
+});
+
+test('TikTok cover and caption are read from public page data when Open Graph is missing', async () => {
+  const itemStruct = { desc: 'Roast potatoes', video: { cover: 'https://images.example.org/cover.png' } };
+  const data = JSON.stringify({ __DEFAULT_SCOPE__: { 'webapp.video-detail': { itemInfo: { itemStruct } } } });
+  const preview = await previewRecipe('https://www.tiktok.com/@kitchen/video/123', async (url) =>
+    url.hostname === 'images.example.org' ? new Response(icon, { headers: { 'content-type': 'image/png' } }) :
+      new Response(`<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__" type="application/json">${data}</script>`, { headers: { 'content-type': 'text/html' } }));
+  assert.equal(preview.title, 'Roast potatoes');
+  assert.deepEqual(preview.photo, photo);
+});
+
+test('unavailable covers and private redirects fall back without losing the link', async () => {
+  const source = 'https://www.instagram.com/reel/abc/';
+  for (const response of [new Response(null, { status: 403 }), Response.redirect('https://127.0.0.1/'),
+    new Response('<meta property="og:image" content="http://localhost/a">', { headers: { 'content-type': 'text/html' } })]) {
+    let calls = 0;
+    const preview = await previewRecipe(source, async () => { calls++; return response; });
+    assert.equal(calls, 1);
+    assert.match(preview.title, /Instagram/);
+    assert.equal(preview.photo, undefined);
+  }
+});
 
 test('a recipe saved with a photo stores the photo under photos/ and the list still reads only recipes', async () => {
   const bucket = memoryBucket();

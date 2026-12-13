@@ -1,0 +1,15 @@
+---
+interface Props {
+  source?: string;
+  quick?: boolean;
+}
+const { source, quick = false } = Astro.props;
+const id = quick ? 'quick-source' : 'recipe-source';
+---
+
+<div class="grid min-w-0 gap-1">
+  <label for={id} class="text-[13px] font-bold">{quick ? 'Save a recipe link' : 'Recipe link, optional'}</label>
+  <input id={id} required={quick} type="url" name="source" value={source} pattern="[Hh][Tt][Tt][Pp][Ss]?://.+" title="Start with https:// or http://" placeholder="https://" aria-describedby={`${id}-help`} class="input input-bordered h-12 w-full" />
+  <p id={`${id}-help`} class="text-[13px] text-kk-muted">Paste a TikTok, Instagram Reel or recipe website link.</p>
+  {source && <a href={source} target="_blank" rel="noopener noreferrer" class="kk-source">Open saved link ↗</a>}
+</div>

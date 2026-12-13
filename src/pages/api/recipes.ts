@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { env } from 'cloudflare:workers';
-import { createRecipeStore, idFor, savedRecipeLink, RecipeRejected, type PhotoUpload } from '../../lib/recipe-store';
+import { previewRecipe } from '../../lib/recipe-preview';
+import { createRecipeStore, recipeSource, idFor, savedRecipeLink, RecipeRejected, type PhotoUpload } from '../../lib/recipe-store';
 import { readRecipeEdit, recipeEditVersion } from '../../lib/recipe-edit';
 import { ensureRecipe } from '../../lib/recipes-row';
 
@@ -31,19 +32,30 @@ export const POST: APIRoute = async ({ request, locals }) => {
     const editing = form.has('version');
     const draft = form.has('draft');
     const store = createRecipeStore(bucket);
+    const quick = !editing && form.has('linkOnly');
+    const source = form.has('source') ? recipeSource(text('source')) ?? '' : undefined;
+    if (quick && !source) throw new RecipeRejected('Paste a recipe link.');
+    const photo = await photoOf(form.get('photo'));
+    const preview = quick && source ? await previewRecipe(source) : undefined;
+    const name = preview?.title ?? text('name');
     const taken = editing ? new Set<string>() : await store.takenIds();
-    const id = editing || text('id') || !text('name').trim() ? text('id') : idFor(text('name'), taken);
+    const id = editing || text('id') || !name.trim() ? text('id') : idFor(name, taken);
     // Read the write token first so a save between this read and list() cannot be overwritten.
     const etag = (await bucket.head(`${id}.md`))?.etag;
     const catalog = await store.catalog();
     const existing = catalog.find(({ recipe }) => recipe.id === id)?.recipe;
     if (!existing && editing) throw new RecipeRejected('This recipe is no longer available to edit.');
     if (!editing && (taken.has(id) || etag !== undefined)) throw new RecipeRejected('A recipe already uses this ID. Please choose a different ID.');
-    const input = { id, name: text('name'), minutes: Number(text('minutes')) || 0, meal: text('meal'), photo: await photoOf(form.get('photo')), draft };
-    const recipe = await store.save(existing
-      ? { ...input, previous: existing, ...await readRecipeEdit(existing, form) }
-      : { ...input, ingredients: text('ingredients'), method: form.has('method') ? text('method') : stepsText(form) }, etag);
-      await ensureRecipe(env.DB, recipe.id);
+    const structure = existing
+      ? { previous: existing, ...await readRecipeEdit(existing, form) }
+      : { ingredients: text('ingredients'), method: form.has('method') ? text('method') : stepsText(form) };
+    const canImport = source && !photo && (!existing?.photo || (existing.importedPhoto && source !== existing.source));
+    const cover = canImport ? (preview ?? await previewRecipe(source)).photo : undefined;
+    const recipe = await store.save({
+      ...structure, id, name, source, draft, photo: photo ?? cover, importedPhoto: !!cover,
+      minutes: Number(text('minutes')) || 0, meal: quick ? 'unspecified' : text('meal'),
+    }, etag);
+    await ensureRecipe(env.DB, recipe.id);
     const location = draft ? '/recipe/new/#drafts' : savedRecipeLink(catalog, recipe.id);
     return new Response(null, { status: 303, headers: { location } });
   } catch (error) {
