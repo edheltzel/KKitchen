@@ -17,11 +17,10 @@ export function createUndoBar({
   let returnTo: HTMLElement | null = null;
   const live = document.getElementById('undo-live');
   const message = bar.querySelector<HTMLElement>('#undo-text');
-  if (message && 'ResizeObserver' in window) {
-    new ResizeObserver(() => {
-      message.tabIndex = message.scrollHeight > message.clientHeight ? 0 : -1;
-    }).observe(message);
-  }
+  const updateTabStop = () => {
+    if (message) message.tabIndex = message.scrollHeight > message.clientHeight ? 0 : -1;
+  };
+  if (message && 'ResizeObserver' in window) new ResizeObserver(updateTabStop).observe(message);
   const start = () => {
     clearTimeout(timer);
     if (shown && held === 0) timer = window.setTimeout(expire, seconds * 1000);
@@ -60,6 +59,7 @@ export function createUndoBar({
       shown = offer;
       if (offer && message) {
         message.scrollTop = 0;
+        updateTabStop();
         if (live) live.textContent = message.textContent;
       }
       if (!offer) returnTo = null;
