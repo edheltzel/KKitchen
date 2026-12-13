@@ -342,6 +342,17 @@ try {
       layout.page <= width && layout.width >= width - 64 && groups.length === 6 && groups.every(ratingButtonsFit),
       JSON.stringify({ ...layout, first: groups[0] }));
   }
+
+  await send('Emulation.setDeviceMetricsOverride', { width: 360, height: PHONE_HEIGHT, deviceScaleFactor: 1, mobile: false });
+  await choose('[data-me]', 'kristina');
+  await click(rb('example-6', 'loved'));
+  for (const path of ['/', '/favorites/']) {
+    await goto(path);
+    await ev("document.querySelector('main').style.maxWidth = 'calc(100vw - 15px)'");
+    const ratings = await readRatingGroups(ev, '#recipe-grid > article:not([hidden])');
+    check(`${path} keeps 44px targets with space reserved for a 15px scrollbar`,
+      ratings.length > 0 && ratings.every(ratingButtonsFit), JSON.stringify(ratings[0]));
+  }
 } catch (e) {
   h.results.push({ name: 'script ran to the end', ok: false, detail: String(e?.message ?? e) });
 } finally {

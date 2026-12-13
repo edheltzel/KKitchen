@@ -130,7 +130,6 @@
   }
 }
 
-/* One height for the tab bar and the Undo bar that replaces it, so the swap never moves anything. */
 :root {
   --kk-bar-height: calc(4.5rem + env(safe-area-inset-bottom));
 }
@@ -145,8 +144,9 @@
 /* The Undo bar sits above the tab bar, so the tabs stay reachable while it shows. */
 .kk-undo-bar {
   box-sizing: border-box;
-  height: var(--kk-bar-height);
-  padding: 0.375rem 1rem calc(0.375rem + env(safe-area-inset-bottom));
+  min-height: var(--kk-bar-height);
+  padding: 0.1875rem 1rem calc(1.5rem + env(safe-area-inset-bottom));
+  overflow-wrap: anywhere;
   border-top: 1px solid var(--color-base-300);
   background-color: var(--color-base-100);
   color: var(--color-base-content);
@@ -424,6 +424,8 @@
   #recipe {
     padding-bottom: max(2.75rem, 100lvh - 100svh);
   }
+}
+@media (width < 48rem), (any-pointer: coarse) {
   astro-dev-toolbar {
     display: none;
   }
@@ -729,10 +731,9 @@
 .kk-cook-done #me-picker {
   justify-content: center;
 }
-@media screen and (forced-colors: none) {
+@media screen and (not (forced-colors: active)) {
   body,
   #bottom-stack,
-  .dock,
   .kk-undo-bar,
   .kk-cook-actions {
     background-image: url('./linen.webp');

@@ -76,6 +76,13 @@ try {
   await plan('example-4', 5);
   check('a failed save shows the Week plan banner, Plan buttons pause', (await visible('#week-unavailable')) && (await text('#week-unavailable p')) === 'Week plan unavailable. Your changes will save when you tap Retry.' && (await ev("[...document.querySelectorAll('[data-role=\"plan\"]')].every((b) => b.disabled)")));
   check('Retry is at least 44px tall', (await rect('#week-retry')).h >= 44);
+  const planHit = await ev(`(() => {
+    const plan = document.querySelector('[data-role="plan"]');
+    plan.scrollIntoView({ block: 'center' });
+    const r = plan.getBoundingClientRect();
+    return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('a, button')?.tagName;
+  })()`);
+  check('a disabled Plan target never opens the underlying recipe link', planHit === 'BUTTON', planHit);
   await ev('window.__fail = false');
   await click('#week-retry');
   await sleep(200);

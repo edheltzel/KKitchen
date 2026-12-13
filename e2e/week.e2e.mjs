@@ -187,6 +187,15 @@ try {
     await sleep(80);
   }
   check('Tab from the dinner name reaches the Remove icon button, and it shows a visible focus ring', await ev(`(() => { const b = document.querySelector('${rm}'); const c = getComputedStyle(b); return document.activeElement === b && b.matches(':focus-visible') && c.outlineStyle !== 'none' && parseFloat(c.outlineWidth) >= 2; })()`));
+
+  await h.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 640, deviceScaleFactor: 2, mobile: true });
+  await addFor(WED, 'example-4');
+  await ev("document.querySelector('#undo-text').textContent = 'Planned Slow Cooker Chicken with Lemon and Garden Vegetables for Wed'");
+  const message = await rect('#undo-text');
+  const addIcon = await rect('[data-tab="add"] span');
+  check('a wrapped confirmation stays above Add on narrow phones',
+    (await visible('#undo-bar')) && message.y + message.h <= addIcon.y && message.y >= (await rect('#undo-bar')).y,
+    JSON.stringify({ message, addIcon }));
 } catch (e) {
   h.results.push({ name: 'script ran to the end', ok: false, detail: String(e?.message ?? e) });
 } finally {

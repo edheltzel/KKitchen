@@ -57,6 +57,8 @@ try {
   await click(add(0));
   await click(option(chicken));
   assert.equal(await text(name(0)), 'Fried Chicken');
+  check('the dinner photo leaves dragging to the swipe action',
+    await ev(`document.querySelector('[data-slot="0"] .kk-week-tile img')?.draggable === false`));
   await goto(`/recipe/edit/${chicken}/`, exists('form[action="/api/recipes"] input[name="name"]'));
   const editStatus = await ev(`(async () => {
     const form = document.querySelector('form[action="/api/recipes"]');
