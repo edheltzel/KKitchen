@@ -1,6 +1,7 @@
 ---
 import { env } from 'cloudflare:workers';
 import Base from '../../layouts/Base.astro';
+import RecipeSource from '../../components/RecipeSource.astro';
 import RecipeEditRows from '../../components/RecipeEditRows.astro';
 import { backClass } from '../../lib/ui';
 import { listRecipeCatalog } from '../../lib/recipe-store';
@@ -21,22 +22,31 @@ const drafts = env.RECIPES
     </a>
   </div>
   <h1 class="mt-1 text-3xl font-extrabold tracking-tight">New recipe</h1>
+  <form id="quick-link" method="post" action="/api/recipes" class="mt-4 grid gap-3">
+    <input type="hidden" name="linkOnly" value="1" />
+    <RecipeSource quick />
+    <button class="btn btn-primary h-12 rounded-full"><span class="loading loading-spinner loading-sm hidden in-data-[saving=on]:inline-block" aria-hidden="true"></span>Save link</button>
+  </form>
   {drafts.length > 0 && (
     <section id="drafts" aria-labelledby="drafts-title" class="mt-4">
       <h2 id="drafts-title" class="text-xl font-extrabold">Drafts</h2>
       <ul class="mt-2 grid gap-2">
         {drafts.map((draft) => (
-          <li><a href={`/recipe/edit/${draft.id}/`} class="btn btn-outline h-12 min-h-11 w-full justify-between rounded-full">{draft.name}<span class="text-kk-muted">Continue</span></a></li>
+          <li class="grid gap-1"><a href={`/recipe/edit/${draft.id}/`} class="btn btn-outline h-12 min-h-11 w-full justify-between rounded-full">{draft.name}<span class="text-kk-muted">Continue</span></a>
+            {draft.source && <a href={draft.source} target="_blank" rel="noopener noreferrer" class="kk-source" aria-label={`Open link for ${draft.name}`}>Open link ↗</a>}
+          </li>
         ))}
       </ul>
     </section>
   )}
+  <h2 class="mt-6 text-xl font-extrabold">Write a recipe</h2>
   <div class="kk-form-layout mt-4 lg:grid lg:grid-cols-2 lg:gap-8">
   <form method="post" action="/api/recipes" enctype="multipart/form-data" class="kk-form grid gap-4">
     <label class="grid gap-1">
       <span class="text-[13px] font-bold">Name</span>
       <input name="name" required class="input input-bordered h-12 w-full" />
     </label>
+    <RecipeSource />
     <div class="grid grid-cols-2 gap-3">
       <label class="grid gap-1">
         <span class="text-[13px] font-bold">Meal</span>
@@ -78,7 +88,13 @@ const drafts = env.RECIPES
 <script>
   import { tap } from '../../scripts/haptic';
 
-  const form = document.querySelector('form')!;
+  const quick = document.querySelector<HTMLFormElement>('#quick-link')!;
+  quick.addEventListener('submit', (event) => {
+    if (quick.dataset.saving === 'on') return event.preventDefault();
+    quick.dataset.saving = 'on';
+    tap();
+  });
+  const form = document.querySelector<HTMLFormElement>('.kk-form')!;
   const fill = (id: string, lines: string[]) => {
     const list = document.querySelector(id)!;
     list.replaceChildren(...lines.filter(Boolean).map((line) => {
@@ -94,16 +110,16 @@ const drafts = env.RECIPES
     fill('#preview-method', data.getAll('step:').map((step) => String(step).trim()));
   };
   form.addEventListener('submit', (event) => {
-    const name = form.querySelector<HTMLInputElement>('[name="name"]')!;
-    if (event.submitter?.getAttribute('name') === 'draft' && !name.checkValidity()) {
+    const fields = form.querySelectorAll<HTMLInputElement>('[name="name"], [name="source"]');
+    if (event.submitter?.getAttribute('name') === 'draft' && ![...fields].every((field) => field.reportValidity())) {
       event.preventDefault();
-      name.reportValidity();
       return;
     }
     form.dataset.saving = 'on';
     tap();
   });
   addEventListener('pageshow', () => {
+    quick.dataset.saving = '';
     form.dataset.saving = '';
   });
   form.addEventListener('input', preview);

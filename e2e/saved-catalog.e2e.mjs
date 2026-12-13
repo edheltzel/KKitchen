@@ -59,9 +59,9 @@ try {
   assert.equal(await text(name(0)), 'Fried Chicken');
   check('the dinner photo leaves dragging to the swipe action',
     await ev(`document.querySelector('[data-slot="0"] .kk-week-tile img')?.draggable === false`));
-  await goto(`/recipe/edit/${chicken}/`, exists('form[action="/api/recipes"] input[name="name"]'));
+  await goto(`/recipe/edit/${chicken}/`, exists('form.kk-form[action="/api/recipes"] input[name="name"]'));
   const editStatus = await ev(`(async () => {
-    const form = document.querySelector('form[action="/api/recipes"]');
+    const form = document.querySelector('form.kk-form[action="/api/recipes"]');
     const data = new FormData(form);
     data.set('name', ${JSON.stringify(savedNames[0])});
     return (await fetch(form.action, { method: 'POST', body: data })).status;
@@ -109,11 +109,21 @@ try {
 
   await goto('/recipe/new/', exists('[data-recipe-rows] [data-drag]'));
 
+  await ev(`document.querySelector('#quick-link input[name="source"]').value = 'http://example.org/pasta'`);
+  await click('#quick-link button');
+  assert.ok(await waitFor('location.pathname.startsWith("/recipe/saved/") && document.querySelector("#recipe")'));
+  check('A URL alone opens a published recipe with no empty cooking controls',
+    await ev(`!!document.querySelector('#recipe header a[href="http://example.org/pasta"]') && !document.querySelector('#start-cooking') && !document.querySelector('#steps').getClientRects().length`));
+  const linkId = await ev('document.querySelector("#recipe").dataset.id');
+  await goto('/', exists(favorite(linkId)));
+  check('A link without a public preview appears in Recipes without an invented time',
+    await ev(`!document.querySelector('article[data-id="${linkId}"]').innerText.includes('0 min')`));
+  await goto('/recipe/new/', exists('[data-recipe-rows] [data-drag]'));
   check('The new recipe form has no id field and a close button', !(await ev(exists('input[name="id"]'))) && (await ev(exists('a[aria-label="Close editor"]'))));
 
   await ev(`(() => {
 
-    const form = document.querySelector('form[action="/api/recipes"]');
+    const form = document.querySelector('form.kk-form[action="/api/recipes"]');
 
     form.querySelector('input[name="name"]').value = 'Café Crème Toast';
 
@@ -149,7 +159,7 @@ try {
 
   check('Dragging the third step handle to the top reorders the steps', order.join('|') === 'C third|A first|B second', JSON.stringify(order));
 
-  await click('form[action="/api/recipes"] button.btn-primary');
+  await click('form.kk-form[action="/api/recipes"] button.btn-primary');
 
   await waitFor('location.pathname.startsWith("/recipe/saved/cafe-creme-toast")');
 

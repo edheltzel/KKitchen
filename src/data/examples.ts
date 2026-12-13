@@ -36,7 +36,7 @@ export interface ExampleRecipe {
   /** Short dish name without the prefix. */
   name: string;
   minutes: number;
-  meal: Meal;
+  meal: Meal | 'unspecified';
   /** Search keywords only. What the page shows is `groups`. */
   ingredients: readonly string[];
   /** prep + cook = minutes, the total on the card. 0 means the note gives no prep, and the meta line leaves it out. */
@@ -51,6 +51,7 @@ export interface ExampleRecipe {
   steps: readonly Step[];
   /** Link to the original recipe. Only a recipe that has one shows the link. */
   source?: string;
+  importedPhoto?: boolean;
   /** R2 key of the recipe's photo, under photos/. Served at /<key>. Omitted means the letter tile. */
   photo?: string;
   /** Who wrote the original. Kept in the data only: no page shows it yet. */
