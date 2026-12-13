@@ -1,3 +1,4 @@
+export const recipeGridClass = 'mt-4 grid grid-cols-[repeat(auto-fill,minmax(min(100%,9.875rem),1fr))] gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4';
 export const chipClass = 'btn btn-soft btn-primary rounded-full';
 export const removableChipClass = 'btn btn-primary rounded-full';
 export const pausedChipClass = 'btn btn-dash rounded-full';

@@ -65,6 +65,8 @@ try {
   check('(setup) a fresh lock on step 4', (await wake()).active === 1, JSON.stringify(await wake()));
   await click('#next');
   check('Finish releases the lock', (await hash()) === '#done' && (await wake()).active === 0);
+  const markDuration = () => ev("getComputedStyle(document.querySelector('.kk-done-mark path')).animationDuration");
+  check('Finish draws the check mark', parseFloat(await markDuration()) > 0);
   await open('/cook/example-1/#step-2');
   await ev("document.addEventListener('click', (e) => { if (e.target.closest('#exit')) e.preventDefault(); }, true)");
   await click('#exit');
@@ -115,6 +117,9 @@ try {
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }, { name: 'prefers-reduced-motion', value: 'reduce' }] });
   await sleep(100);
   check('reduced motion turns the progress animation off', normal !== '0s' && (await dur()) === '0s', `${normal} -> ${await dur()}`);
+  await goto('/cook/example-1/#step-4');
+  await click('#next');
+  check('with reduced motion Finish shows the check mark immediately', (await visible('.kk-done-mark')) && (await markDuration()) === '0s');
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }, { name: 'prefers-reduced-motion', value: 'no-preference' }] });
 
   // --- Exit -------------------------------------------------------------------------------------------------------------------------

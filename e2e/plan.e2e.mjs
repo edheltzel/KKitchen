@@ -43,6 +43,8 @@ try {
   await sleep(550);
   check("a bar takes the tab bar's place and says what was planned, with Undo", (await visible('#undo-bar')) && (await text('#undo-text')) === 'Tomato Soup planned for Tuesday', await text('#undo-text'));
   check('picking Tuesday closes the sheet, saves it, and the card says where it is', !(await ev("document.querySelector('#plan-sheet').open")) && (await saved()).entries[TUE].recipeId === 'example-3' && (await status('example-3')) === 'On Tue', await status('example-3'));
+  const ratingTop = async (id) => (await rect(`${card(id)} .join`)).y;
+  check('a plan note keeps neighboring rating controls aligned', Math.abs(await ratingTop('example-3') - await ratingTop('example-4')) < 1);
   check('planning does not change the address or add a Back step', (await ev('location.search')) === '' && (await ev('history.length')) === historyBefore);
 
   await click(`${card('example-1')} [data-role="plan"]`);
@@ -74,6 +76,13 @@ try {
   await plan('example-4', 5);
   check('a failed save shows the Week plan banner, Plan buttons pause', (await visible('#week-unavailable')) && (await text('#week-unavailable p')) === 'Week plan unavailable. Your changes will save when you tap Retry.' && (await ev("[...document.querySelectorAll('[data-role=\"plan\"]')].every((b) => b.disabled)")));
   check('Retry is at least 44px tall', (await rect('#week-retry')).h >= 44);
+  const planHit = await ev(`(() => {
+    const plan = document.querySelector('[data-role="plan"]');
+    plan.scrollIntoView({ block: 'center' });
+    const r = plan.getBoundingClientRect();
+    return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('a, button')?.tagName;
+  })()`);
+  check('a disabled Plan target never opens the underlying recipe link', planHit === 'BUTTON', planHit);
   await ev('window.__fail = false');
   await click('#week-retry');
   await sleep(200);

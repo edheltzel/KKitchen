@@ -176,6 +176,22 @@ try {
   await goto('/recipe/example-2/');
   check('a recipe without a source has no original recipe link', (await ev("document.querySelectorAll('a[href^=\"http\"]').length")) === 0 && (await ev("document.querySelector('.kk-source')")) === null);
 
+  const tabLabels = await ev(`[...document.querySelectorAll('.dock-label')].map((label) => label.getBoundingClientRect().top)`);
+  check('Add lines up with the other tab labels', tabLabels.length === 5 && Math.max(...tabLabels) - Math.min(...tabLabels) < 1, JSON.stringify(tabLabels));
+
+  for (const [recipe, last] of [['example-2', '#me-picker select'], ['example-1', '.kk-source']]) {
+    const phone = { width: PHONE_WIDTH, height: PHONE_HEIGHT, deviceScaleFactor: 2, mobile: true };
+    await send('Emulation.setDeviceMetricsOverride', phone);
+    await goto(`/recipe/${recipe}/`);
+    await ev('document.fonts.ready.then(() => window.scrollTo(0, document.documentElement.scrollHeight))');
+    await send('Emulation.setDeviceMetricsOverride', { ...phone, height: PHONE_HEIGHT - 44 });
+    const resized = await waitFor(`innerHeight === ${PHONE_HEIGHT - 44}`);
+    const control = await rect(last);
+    const stack = await rect('#bottom-stack');
+    check(`${last} stays clear of the dock when the phone toolbar returns`,
+      resized && control.h >= 44 && control.y + control.h <= stack.y - 8, JSON.stringify({ resized, control, stack }));
+  }
+
   // --- desktop: two columns -----------------------------------------------------------------------------------------------
   await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
   await goto('/recipe/example-1/');

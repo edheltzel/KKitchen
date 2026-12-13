@@ -8,6 +8,16 @@ astro dev --background
 
 Manage the background server with `astro dev stop`, `astro dev status`, and `astro dev logs`.
 
+## Interface
+
+Keep decorative textures behind the content, off photos and controls, and out of forced-colors mode. Put interaction motion in the `prefers-reduced-motion: no-preference` block in `src/styles/global.css`. Check both themes and the 102,400-byte CSS limit with `npm test`.
+
+Use the shared `recipeGridClass` for Recipes and Favorites. Keep the rating and Plan buttons aligned across each row, with 44px targets even on narrow phones. Literata is bundled locally for headings, not controls.
+
+Allow for a scrollbar when sizing the recipe grid. Keep wrapped Undo text above the raised Add button at 320px.
+
+On mobile, keep the last recipe control above the dock when the browser toolbar returns. Check both recipes with an original link and recipes ending at the person picker in `e2e/recipe.e2e.mjs`.
+
 ## Documentation
 
 Full documentation: https://docs.astro.build

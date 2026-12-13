@@ -175,6 +175,9 @@ try {
   await goto('/week/');
   const rm = `${dinner(TUE)} button[aria-label^="Remove "]`;
   const box = await rect(rm), cardBox = await rect(`${dinner(TUE)} [data-role="card"]`);
+  const nameBox = await rect(`${dinner(TUE)} [data-role="change"]`);
+  check('the dinner name has the width of its day below the thumbnail and Remove button',
+    nameBox.w >= cardBox.w - 24 && nameBox.y >= box.y + box.h, JSON.stringify({ nameBox, cardBox, box }));
   check('on desktop the Remove icon button is at least 44 by 44 and the page does not scroll sideways', box.w >= 44 && box.h >= 44 && (await ev('document.documentElement.scrollWidth <= innerWidth')), JSON.stringify(box));
   check('and it sits inside its card', box.x >= cardBox.x && box.y >= cardBox.y && box.x + box.w <= cardBox.x + cardBox.w && box.y + box.h <= cardBox.y + cardBox.h, JSON.stringify({ box, cardBox }));
   await ev(`document.querySelector('${dinner(TUE)} [data-role="change"]').focus()`);
@@ -184,6 +187,22 @@ try {
     await sleep(80);
   }
   check('Tab from the dinner name reaches the Remove icon button, and it shows a visible focus ring', await ev(`(() => { const b = document.querySelector('${rm}'); const c = getComputedStyle(b); return document.activeElement === b && b.matches(':focus-visible') && c.outlineStyle !== 'none' && parseFloat(c.outlineWidth) >= 2; })()`));
+
+  await h.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 640, deviceScaleFactor: 2, mobile: true });
+  await addFor(WED, 'example-4');
+  await ev("document.querySelector('#undo-text').textContent = 'Planned Slow Cooker Chicken with Lemon and Garden Vegetables for Wed'");
+  const message = await rect('#undo-text');
+  const addIcon = await rect('[data-tab="add"] span');
+  check('a wrapped confirmation stays above Add on narrow phones',
+    (await visible('#undo-bar')) && message.y + message.h <= addIcon.y && message.y >= (await rect('#undo-bar')).y,
+    JSON.stringify({ message, addIcon }));
+  check('a confirmation that fits adds no tab stop', await ev("document.querySelector('#undo-text').tabIndex < 0"));
+  await ev("document.querySelector('#undo-text').textContent = 'Planned ' + 'long name '.repeat(100) + 'for Wed'");
+  const undo = await rect('#undo-button');
+  check('a very long confirmation keeps Undo visible and usable',
+    undo.y >= 0 && undo.y + undo.h <= addIcon.y && undo.h >= 44 && undo.w >= 44, JSON.stringify(undo));
+  check('a scrollable confirmation can be reached with the keyboard',
+    await waitFor("document.querySelector('#undo-text').tabIndex === 0", 600));
 } catch (e) {
   h.results.push({ name: 'script ran to the end', ok: false, detail: String(e?.message ?? e) });
 } finally {
