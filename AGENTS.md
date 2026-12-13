@@ -14,6 +14,8 @@ Keep decorative textures behind the content, off photos and controls, and out of
 
 Use the shared `recipeGridClass` for Recipes and Favorites. Keep the rating and Plan buttons aligned across each row, with 44px targets even on narrow phones. Literata is bundled locally for headings, not controls.
 
+On mobile, keep the last recipe control above the dock when the browser toolbar returns. Check both recipes with an original link and recipes ending at the person picker in `e2e/recipe.e2e.mjs`.
+
 ## Documentation
 
 Full documentation: https://docs.astro.build
