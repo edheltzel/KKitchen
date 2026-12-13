@@ -26,7 +26,7 @@ test('ratings store notes cover ids, server time, the loading state and the Favo
 test('real-iphone checklist has the week plan items', () => {
   const doc = read('docs/real-iphone-checklist.md');
   assert.match(doc, /Week plan[^\n]*swipe on a real phone[^\n]*swipe left[^\n]*red Remove[^\n]*Release to remove/i);
-  assert.match(doc, /Week plan[^\n]*Undo bar[^\n]*replaces the tab bar[^\n]*same height[^\n]*Week tab stays active/i);
+  assert.match(doc, /Week plan[^\n]*Undo bar[^\n]*above the tab bar[^\n]*clears Add[^\n]*Week tab stays active/i);
   assert.match(doc, /Week plan[^\n]*planned dinners survive close and reopen/i);
   assert.match(doc, /Week plan[^\n]*Safari and the home-screen app (keep )?separate (plan )?storage[^\n]*plan[^\n]*again/i);
   assert.match(doc, /Week plan[^\n]*Plan button[^\n]*day picker/i);

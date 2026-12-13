@@ -146,10 +146,14 @@
   box-sizing: border-box;
   min-height: var(--kk-bar-height);
   padding: 0.1875rem 1rem calc(1.5rem + env(safe-area-inset-bottom));
-  overflow-wrap: anywhere;
   border-top: 1px solid var(--color-base-300);
   background-color: var(--color-base-100);
   color: var(--color-base-content);
+}
+#undo-text {
+  max-height: 25dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
 }
 @media (prefers-reduced-motion: no-preference) {
   .kk-undo-bar {
@@ -170,7 +174,7 @@
 /* Room under the page for whatever is stacked at the bottom: tab bar, Undo bar, search field, banners.
    stack-room.ts measures the stack; before it runs (or without script) the old fixed room applies. */
 .kk-room {
-  --kk-stack-fallback: calc(4.5rem + env(safe-area-inset-bottom));
+  --kk-stack-fallback: var(--kk-bar-height);
   padding-bottom: calc(var(--kk-stack-height, var(--kk-stack-fallback)) + 1.5rem);
 }
 .kk-room[data-search] {
@@ -731,7 +735,7 @@
 .kk-cook-done #me-picker {
   justify-content: center;
 }
-@media screen and (not (forced-colors: active)) {
+@media screen {
   body,
   #bottom-stack,
   .kk-undo-bar,
@@ -745,6 +749,16 @@
       linear-gradient(90deg, var(--kk-gingham)) center / 2rem 2rem,
       linear-gradient(var(--kk-gingham)) center / 2rem 2rem,
       linear-gradient(160deg, var(--kk-tile-from), var(--kk-tile-to));
+  }
+}
+
+@media (forced-colors: active) {
+  body,
+  #bottom-stack,
+  .kk-undo-bar,
+  .kk-cook-actions,
+  .kk-tile:not(:has(.kk-tile-photo)) {
+    background-image: none;
   }
 }
 

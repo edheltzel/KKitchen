@@ -196,6 +196,10 @@ try {
   check('a wrapped confirmation stays above Add on narrow phones',
     (await visible('#undo-bar')) && message.y + message.h <= addIcon.y && message.y >= (await rect('#undo-bar')).y,
     JSON.stringify({ message, addIcon }));
+  await ev("document.querySelector('#undo-text').textContent = 'Planned ' + 'long name '.repeat(100) + 'for Wed'");
+  const undo = await rect('#undo-button');
+  check('a very long confirmation keeps Undo visible and usable',
+    undo.y >= 0 && undo.y + undo.h <= addIcon.y && undo.h >= 44 && undo.w >= 44, JSON.stringify(undo));
 } catch (e) {
   h.results.push({ name: 'script ran to the end', ok: false, detail: String(e?.message ?? e) });
 } finally {
