@@ -29,7 +29,7 @@ test('gluten-free language in a saved recipe puts it under the gluten-free filte
   assert.equal(inNote('Gluten free as written.'), true, 'note');
   assert.equal(inNote("You'll need gluten-free oats."), true, 'need');
   assert.equal(flagged({ source: 'https://example.com/gluten-free-brownies/' }), true, 'link');
-  assert.equal(flagged({ source: 'https://example.com/gluten%20free/brownies' }), true, 'encoded link');
+  assert.equal(flagged({ source: 'https://example.com/brownies/gluten%20free' }), true, 'encoded link');
   assert.equal(flagged({ source: 'https://example.com/gluten%C2%A0free' }), true, 'encoded nonbreaking space');
   assert.equal(flagged({ ingredients: ['Use 2 cups gluten-free flour'] }), true, 'use in an ingredient');
   assert.equal(inNote('Use GF oats.'), true, 'use with GF');
@@ -81,10 +81,30 @@ test('a saved link recipe from before titleGenerated is backfilled from its lega
   assert.equal(isGlutenFree(linkOnly({ name: 'Gluten-free cake', titleGenerated: 'false' })), true, 'a string is not the flag');
   assert.equal(isGlutenFree(linkOnly({ name: legacy, source, titleGenerated: 'true' })), true, 'a string is not the flag');
   const unchanged = checkRecipe({ id: 'dish', name: legacy, minutes: 0, meal: 'unspecified', source, previous: linkOnly({ name: legacy, source }), groups: [], steps: [], draft: true });
-  assert.equal(unchanged.titleGenerated, undefined, 'a legacy recipe stays legacy until renamed');
+  assert.equal(unchanged.titleGenerated, true, 'a legacy fallback title is resolved when saved unchanged');
+  const filled = checkRecipe({ id: 'dish', name: legacy, minutes: 0, meal: 'unspecified', source, previous: linkOnly({ name: legacy, source }), groups: [{ items: [{ id: 'i1', text: 'flour' }] }], steps: [{ text: 'Bake.' }] });
+  assert.equal(isGlutenFree(filled), false, 'adding ingredients to a legacy link does not turn its generated title into a match');
   const stringFlag = checkRecipe({ id: 'dish', name: 'Gluten-free cake', minutes: 0, meal: 'unspecified', previous: linkOnly({ name: 'Gluten-free cake', titleGenerated: 'false' }), groups: [], steps: [], draft: true });
   assert.notEqual(stringFlag.titleGenerated, true);
   assert.equal(isGlutenFree(stringFlag), true);
+});
+
+test('a clear statement that the recipe contains gluten blocks the label everywhere', () => {
+  assert.equal(inNote('This recipe contains gluten. Serve with gluten-free crackers.'), false, 'the review note');
+  for (const text of ['Has gluten.', 'This dish includes gluten.', 'May contain gluten.']) {
+    assert.equal(flagged({ name: 'Gluten-free cake', notes: [text] }), false, text);
+  }
+  assert.equal(flagged({ ingredients: ['2 cups gluten-free flour'], steps: ['Warning: this recipe has gluten from the soy sauce.'] }), false, 'step denies an ingredient');
+  assert.equal(flagged({ name: 'Cake', ingredients: ['1 cup gluten-free flour'], notes: ['Does not contain gluten.'] }), true, 'a denied contains-gluten is not a claim');
+  assert.equal(inNote('Contains gluten-free oats.'), true, 'contains gluten-free oats');
+  assert.equal(inNote('Contains no gluten. Gluten-free.'), true, 'contains no gluten');
+});
+
+test('a link category alone is not a claim, only the final slug is', () => {
+  assert.equal(flagged({ source: 'https://example.com/gluten-free-recipes/regular-wheat-bread' }), false, 'category segment');
+  assert.equal(flagged({ source: 'https://example.com/gluten-free/recipes/wheat-bread/' }), false, 'earlier directory');
+  assert.equal(flagged({ source: 'https://example.com/gluten-free-recipes/gluten-free-wheat-bread' }), true, 'slug names it');
+  assert.equal(flagged({ source: 'https://example.com/gluten-free-recipes/' }), true, 'the only segment is the slug');
 });
 
 test('a hand-set flag is kept', () => {
