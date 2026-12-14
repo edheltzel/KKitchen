@@ -54,6 +54,7 @@ test('a generated fallback title is not read, and the link path keeps its denial
   assert.equal(flagged({ source }), false);
   assert.equal(flagged({ source: 'https://example.com/gluten-free/' }), true);
   assert.equal(inNote('Use GF flour to make it thicker.'), true, 'to make it something else');
+  assert.equal(inNote('Press the gluten-free crust firmly in place.'), true, 'in place');
 });
 
 test('a title is skipped only when the preview generated it', async () => {
@@ -65,7 +66,24 @@ test('a title is skipped only when the preview generated it', async () => {
   const kept = checkRecipe({ id: 'dish', name: fallback.title, minutes: 0, meal: 'unspecified', source, ingredients: '', method: '', draft: true, titleGenerated: true });
   assert.equal(kept.titleGenerated, true);
   const renamed = checkRecipe({ id: 'dish', name: 'Cake', minutes: 0, meal: 'unspecified', previous: kept, groups: [], steps: [], draft: true });
-  assert.equal(renamed.titleGenerated, undefined);
+  assert.equal(renamed.titleGenerated, false);
+  const typed = checkRecipe({ id: 'dish', name: 'Gluten-free cake', minutes: 0, meal: 'unspecified', ingredients: '', method: '', draft: true });
+  assert.equal(typed.titleGenerated, false);
+});
+
+test('a saved link recipe from before titleGenerated is backfilled from its legacy fallback title', () => {
+  const linkOnly = (props) => ({ ...recipeFromFile(file({ name: 'x' })), groups: [], steps: [], ...props });
+  const source = 'https://gluten-free.example.com/cake';
+  const legacy = fallbackTitle(source);
+  assert.equal(isGlutenFree(linkOnly({ name: legacy, source })), false, 'legacy fallback title, flag absent');
+  assert.equal(isGlutenFree(linkOnly({ name: legacy, source, titleGenerated: false })), true, 'typed on purpose');
+  assert.equal(isGlutenFree(linkOnly({ name: 'Gluten-free cake', titleGenerated: 'false' })), true, 'a string is not the flag');
+  assert.equal(isGlutenFree(linkOnly({ name: legacy, source, titleGenerated: 'true' })), true, 'a string is not the flag');
+  const unchanged = checkRecipe({ id: 'dish', name: legacy, minutes: 0, meal: 'unspecified', source, previous: linkOnly({ name: legacy, source }), groups: [], steps: [], draft: true });
+  assert.equal(unchanged.titleGenerated, undefined, 'a legacy recipe stays legacy until renamed');
+  const stringFlag = checkRecipe({ id: 'dish', name: 'Gluten-free cake', minutes: 0, meal: 'unspecified', previous: linkOnly({ name: 'Gluten-free cake', titleGenerated: 'false' }), groups: [], steps: [], draft: true });
+  assert.notEqual(stringFlag.titleGenerated, true);
+  assert.equal(isGlutenFree(stringFlag), true);
 });
 
 test('a hand-set flag is kept', () => {
