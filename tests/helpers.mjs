@@ -34,6 +34,7 @@ export const theme = (name) => {
 
 export const distFiles = (dir = join(root, 'dist'), acc = []) => {
   for (const e of readdirSync(dir, { withFileTypes: true })) {
+    if (e.name.startsWith('.')) continue;
     const p = join(dir, e.name);
     e.isDirectory() ? distFiles(p, acc) : acc.push(p);
   }

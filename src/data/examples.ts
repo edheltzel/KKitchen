@@ -155,7 +155,7 @@ const fixtureNotes: readonly ExampleRecipe[] = [
 
 /**
  * True only when KK_DATA=fixture is set (npm test). A plain build or `npm run build` has it false and ships the real recipes.
- * The build prerenders inside workerd, which cannot see the shell's environment, so the value also comes through wrangler.jsonc's vars.
+ * The build prerenders inside workerd, which cannot see the shell's environment, so the value also comes through cloudflare.config.ts's env.
  */
 export const isFixture: boolean = (process.env.KK_DATA || (globalThis as { KK_DATA?: string }).KK_DATA) === 'fixture';
 
