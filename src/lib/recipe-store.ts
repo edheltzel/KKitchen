@@ -93,7 +93,7 @@ export const checkRecipe = (input: RecipeInput): ExampleRecipe => {
     ...(input.previous ?? (input.addedBy && { addedBy: input.addedBy })),
     id: input.id,
     name: input.name.trim(),
-    titleGenerated: input.titleGenerated || (previous?.titleGenerated && previous.name === input.name.trim()) ? true : undefined,
+    titleGenerated: input.titleGenerated ?? (previous ? (previous.name === input.name.trim() ? (typeof previous.titleGenerated === 'boolean' ? previous.titleGenerated : undefined) : false) : false),
     source,
     minutes: input.minutes,
     meal: input.meal as ExampleRecipe['meal'],

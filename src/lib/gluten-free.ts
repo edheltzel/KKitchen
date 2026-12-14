@@ -1,4 +1,5 @@
 import type { ExampleRecipe } from '../data/examples.ts';
+import { fallbackTitle } from './recipe-links.ts';
 
 // The rule: a mention counts unless a denial or a substitution wraps it. Text is normalized first (accents, spaces, hyphens, apostrophes).
 const WORD = String.raw`(?<![\p{L}\p{N}])`;
@@ -19,7 +20,7 @@ const NOT = String.raw`\b(?:no|not|non|never|without|cannot|can't|isn't|aren't|w
 const DENIED_BEFORE = new RegExp(`(?:${NOT}[ -]+(?:[^\\s,;]+[ -]+){0,3}|\\bnot in the least(?: bit)? )$`, 'i');
 const NOT_A_DENIAL = /\b(?:not only|no[ -]bake)\b/gi;
 const SUBSTITUTION_BEFORE = /\b(?:swap(?: in| for)?|substitut\w*|replace|instead|optional|(?:can|could|may|might) be(?: made)?|make (?:it|this|them)|to make|if you|or)[:,]?\s+(?:\S+\s+){0,2}$/i;
-const OFFER_AFTER = /^\s*\(?(?:option|options|optional|version|variation|alternative|substitut)|^(?:\s+\S+){0,3}\s+(?:to make (?:it|this|them) (?:gluten|gf)|instead|in place)\b/i;
+const OFFER_AFTER = /^\s*\(?(?:option|options|optional|version|variation|alternative|substitut)|^(?:\s+\S+){0,3}\s+(?:to make (?:it|this|them) (?:gluten|gf)|instead|in place of)\b/i;
 
 const normalize = (text: string): string =>
   text
@@ -53,11 +54,16 @@ const linkWords = (source?: string): string => {
 
 type Searched = Pick<ExampleRecipe, 'name' | 'groups' | 'steps' | 'glutenFreePerSource'> & Partial<Pick<ExampleRecipe, 'source' | 'notes' | 'titleGenerated'>>;
 
+// Before titleGenerated existed, a link-only recipe kept the fallback title; only an absent flag falls back to comparing it.
+const generatedTitle = (recipe: Searched): boolean =>
+  recipe.titleGenerated === true ||
+  (recipe.titleGenerated === undefined && !!recipe.source && URL.canParse(recipe.source) && !recipe.steps.length && !recipe.groups?.length && recipe.name === fallbackTitle(recipe.source));
+
 /** Read time only: nothing here is stored, so editing the words away drops the match. */
 export const isGlutenFree = (recipe: Searched): boolean => {
   if (recipe.glutenFreePerSource === true) return true;
   const texts = [
-    recipe.titleGenerated ? '' : recipe.name,
+    generatedTitle(recipe) ? '' : recipe.name,
     linkWords(recipe.source),
     ...(recipe.groups ?? []).flatMap((g) => g.items.map((i) => i.text)),
     ...(recipe.notes ?? []),
