@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { recipeFromFile } from '../src/lib/recipe-file.ts';
+import { isGlutenFree } from '../src/lib/gluten-free.ts';
+import { checkRecipe } from '../src/lib/recipe-store.ts';
 
 const file = ({ name = 'Dish', source, ingredients = ['rice'], steps = ['Cook it.'], notes, flag } = {}) => [
   '---', 'id: dish', `name: ${JSON.stringify(name)}`, 'meal: dinner', 'approved: true', 'tags: []',
@@ -12,26 +14,46 @@ const file = ({ name = 'Dish', source, ingredients = ['rice'], steps = ['Cook it
   ...(notes ? ['notes:', ...notes.map((n) => `  - ${JSON.stringify(n)}`)] : []),
   'steps:', ...steps.map(() => '  - {}'), '---', '', ...steps.map((s, n) => `${n + 1}. ${s}`), '',
 ].join('\n');
-const flagged = (opts) => recipeFromFile(file(opts)).glutenFreePerSource === true;
+const flagged = (opts) => isGlutenFree(recipeFromFile(file(opts)));
+const inNote = (text) => flagged({ notes: [text] });
 
 test('gluten-free language in a saved recipe puts it under the gluten-free filter', () => {
-  for (const name of ['Gluten-Free Pancakes', 'Gluten free pancakes', 'GF pancakes', 'Panqueques sin gluten', 'No gluten bread', 'Celiac-safe cake', 'Coeliac friendly cake']) {
+  for (const name of ['Gluten-Free Pancakes', 'Gluten free pancakes', 'GF pancakes', 'Panqueques sin gluten', 'No gluten bread', 'Celiac-safe cake', 'Coeliac friendly cake', 'Gluten-free cake made with rice', 'Gluten\u2011free cake', 'Apto para cel\u00edacos']) {
     assert.equal(flagged({ name }), true, name);
   }
   assert.equal(flagged({ ingredients: ['2 cups gluten-free flour'] }), true, 'ingredient');
+  assert.equal(flagged({ ingredients: ['1 cup gluten-free flour or almond flour'] }), true, 'ingredient followed by or');
   assert.equal(flagged({ steps: ['Stir in the GF flour.'] }), true, 'step');
-  assert.equal(flagged({ notes: ['Gluten free as written.'] }), true, 'note');
+  assert.equal(inNote('Gluten free as written.'), true, 'note');
+  assert.equal(inNote("You'll need gluten-free oats."), true, 'need');
   assert.equal(flagged({ source: 'https://example.com/gluten-free-brownies/' }), true, 'link');
+  assert.equal(flagged({ source: 'https://example.com/gluten%20free/brownies' }), true, 'encoded link');
 });
 
 test('a recipe that only offers or denies gluten-free stays out', () => {
-  for (const text of ['Contains gluten.', 'This is not gluten-free.', 'Not gluten free at all.', 'Use gluten-free flour to make it GF.', 'Can be made gluten-free.', 'Swap in gluten-free pasta if you need it.', 'Optional: gluten-free tortillas.']) {
-    assert.equal(flagged({ notes: [text] }), false, text);
+  for (const text of ['Contains gluten.', 'This is not gluten-free.', 'Not gluten free at all.', 'Use gluten-free flour to make it GF.', 'Can be made gluten-free.', 'Swap in gluten-free pasta if you need it.', 'Optional: gluten-free tortillas.',
+    'No gluten-free option available.', 'This isn\u2019t gluten-free.', 'Not gluten-friendly.', 'Not safe for celiac patients.', 'My brother has celiac disease.']) {
+    assert.equal(inNote(text), false, text);
   }
   assert.equal(flagged({ ingredients: ['1 cup all-purpose or gluten-free flour'] }), false, 'or in ingredient');
   assert.equal(flagged({ name: 'Gif gift gfx' }), false, 'lookalike words');
+  assert.equal(flagged({ name: '\u00e9GF\u00e9' }), false, 'GF inside a word');
+  assert.equal(flagged({ source: 'https://example.com/wheat?ref=gf' }), false, 'tracking parameter');
 });
 
 test('a hand-set flag is kept', () => {
   assert.equal(flagged({ flag: true }), true);
+});
+
+test('the detected flag is never written: editing the text away drops it', () => {
+  const previous = recipeFromFile(file({ name: 'GF cake', ingredients: ['rice flour'] }));
+  assert.equal(isGlutenFree(previous), true);
+  const edited = checkRecipe({
+    id: 'dish', name: 'Wheat cake', minutes: 10, meal: 'dinner', previous,
+    groups: [{ items: [{ id: 'i0', text: 'wheat flour' }] }], steps: [{ text: 'Bake it.' }],
+  });
+  assert.equal(edited.glutenFreePerSource, undefined);
+  assert.equal(isGlutenFree(edited), false);
+  const hand = recipeFromFile(file({ flag: true }));
+  assert.equal(checkRecipe({ id: 'dish', name: 'Dish', minutes: 10, meal: 'dinner', previous: hand, groups: hand.groups, steps: hand.steps }).glutenFreePerSource, true);
 });
