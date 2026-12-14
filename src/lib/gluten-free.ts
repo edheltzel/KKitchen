@@ -38,8 +38,16 @@ const wrapped = (segment: string, start: number, end: number): boolean => {
   return DENIED_BEFORE.test(before) || SUBSTITUTION_BEFORE.test(before) || OFFER_AFTER.test(segment.slice(end));
 };
 
+const NEGATED_VERB = /\b(?:does not|doesn't|do not|don't|never)\s+$/i;
+const ALLERGEN_LIST = new RegExp(`${WORD}contains?[ ]*:[ ]*(.*)$`, 'iu');
+const GLUTEN = new RegExp(`${WORD}gluten(?![ -]?(?:free|friendly))${END}`, 'iu');
+
 export const saysContainsGluten = (text: string): boolean =>
-  segments(text).some((segment) => [...segment.matchAll(CONTAINS)].some((m) => !DENIED_BEFORE.test(segment.slice(0, m.index).replace(NOT_A_DENIAL, ' '))));
+  segments(text).some((segment) => {
+    const stated = [...segment.matchAll(CONTAINS)].some((m) => !NEGATED_VERB.test(segment.slice(0, m.index)));
+    const list = ALLERGEN_LIST.exec(segment);
+    return stated || (!!list && !NEGATED_VERB.test(segment.slice(0, list.index)) && GLUTEN.test(list[1]));
+  });
 
 export const saysGlutenFree = (text: string): boolean =>
   segments(text).some((segment) =>
