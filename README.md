@@ -33,6 +33,8 @@ The browser checks use `google-chrome` on `PATH` on Linux, including in hosted r
 
 ## Local recipe pilot
 
+Before starting an existing pilot on the new adapter, stop the editor and back up `pilot/.wrangler/state`. If `pilot/.cloudflare/state` does not exist, create `pilot/.cloudflare` and copy the complete state with `cp -Rp pilot/.wrangler/state pilot/.cloudflare/state`. Keep the original until you verify drafts, revisions and photos. If both stores exist, do not overwrite either.
+
 Copy `pilot/.dev.vars.example` to `pilot/.dev.vars` and choose `PILOT_IMPORT_SECRET` and `PILOT_EDITOR_SECRET` before starting the pilot. The editor reads that file only when it starts. If you create or change the file while it is running, stop the pilot and start it again. The file stays on this computer. Signing in does not reveal it.
 
 `npm run pilot` then starts a separate editor on 127.0.0.1, port 8788. It has its own database and photo bucket, and it does not read or write the kitchen's recipes, photos, or cooking records. There is no deploy command. Publishing a draft changes only that local copy. Timed publishing is off.

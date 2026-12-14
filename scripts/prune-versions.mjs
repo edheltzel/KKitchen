@@ -29,7 +29,7 @@ for (const { id, number, created_on } of old) {
     console.log(`would remove #${number} ${id} from ${created_on}`);
     continue;
   }
-  cf('versions', 'delete', id);
+  cf('versions', 'delete', id, '--force');
   console.log(`removed #${number} ${id} from ${created_on}`);
 }
 if (dryRun && old.length) console.log(`Preview only. Run npm run prune-versions -- --apply --keep ${keep} to remove them.`);
