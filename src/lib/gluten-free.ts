@@ -19,7 +19,6 @@ const INITIALS = new RegExp(`${WORD}GF${END}`, 'gu');
 const NOT = String.raw`\b(?:no|not|non|never|without|cannot|can't|isn't|aren't|wasn't|weren't|doesn't|don't)`;
 const DENIED_BEFORE = new RegExp(`(?:${NOT}[ -]+(?:[^\\s,;]+[ -]+){0,3}|\\bnot in the least(?: bit)? )$`, 'i');
 const CONTAINS = new RegExp(`${WORD}(?:contains?|has|have|includes?)(?::[ ]*|[ ]+)(?:traces?[ ]of[ ])?(?:(?:vital[ ])?wheat[ ])?gluten(?![ -]?(?:free|friendly))${END}`, 'giu');
-const AVOID_THAT = /\bavoid\s+(?!(?:this|the|that)\s+(?:dish|recipe|meal)\b|it\b)(?:\S+\s+){0,3}(?:that|which)\s+$/i;
 const NOT_A_DENIAL = /\b(?:not only|no[ -]bake)\b/gi;
 const SUBSTITUTION_BEFORE = /\b(?:swap(?: in| for)?|substitut\w*|replace|instead|optional|(?:can|could|may|might) be(?: made)?|make (?:it|this|them)|to make|if you|or)[:,]?\s+(?:\S+\s+){0,2}$/i;
 const OFFER_AFTER = /^\s*\(?(?:option|options|optional|version|variation|alternative|substitut)|^(?:\s+\S+){0,3}\s+(?:to make (?:it|this|them) (?:gluten|gf)|instead|in place of)\b/i;
@@ -40,7 +39,7 @@ const wrapped = (segment: string, start: number, end: number): boolean => {
 };
 
 export const saysContainsGluten = (text: string): boolean =>
-  segments(text).some((segment) => [...segment.matchAll(CONTAINS)].some((m) => !DENIED_BEFORE.test(segment.slice(0, m.index).replace(NOT_A_DENIAL, ' ')) && !AVOID_THAT.test(segment.slice(0, m.index))));
+  segments(text).some((segment) => [...segment.matchAll(CONTAINS)].some((m) => !DENIED_BEFORE.test(segment.slice(0, m.index).replace(NOT_A_DENIAL, ' '))));
 
 export const saysGlutenFree = (text: string): boolean =>
   segments(text).some((segment) =>
