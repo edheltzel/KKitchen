@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { recipeFromFile } from '../src/lib/recipe-file.ts';
 import { isGlutenFree } from '../src/lib/gluten-free.ts';
 import { fallbackTitle } from '../src/lib/recipe-links.ts';
+import { previewRecipe } from '../src/lib/recipe-preview.ts';
 import { checkRecipe } from '../src/lib/recipe-store.ts';
 
 const file = ({ name = 'Dish', source, ingredients = ['rice'], steps = ['Cook it.'], notes, flag } = {}) => [
@@ -32,11 +33,13 @@ test('gluten-free language in a saved recipe puts it under the gluten-free filte
   assert.equal(flagged({ source: 'https://example.com/gluten%C2%A0free' }), true, 'encoded nonbreaking space');
   assert.equal(flagged({ ingredients: ['Use 2 cups gluten-free flour'] }), true, 'use in an ingredient');
   assert.equal(inNote('Use GF oats.'), true, 'use with GF');
+  assert.equal(inNote('Not only gluten-free but vegan.'), true, 'not only');
+  assert.equal(inNote('No bake vegan gluten-free cookies.'), true, 'no bake');
 });
 
 test('a recipe that only offers or denies gluten-free stays out', () => {
   for (const text of ['Contains gluten.', 'This is not gluten-free.', 'Not gluten free at all.', 'Use gluten-free flour to make it GF.', 'Can be made gluten-free.', 'Swap in gluten-free pasta if you need it.', 'Optional: gluten-free tortillas.',
-    'No gluten-free option available.', 'This isn\u2019t gluten-free.', 'Not gluten-friendly.', 'Not safe for celiac patients.', 'My brother has celiac disease.', 'This cannot be made gluten-free.', 'This is not at all gluten-free.', 'Unsafe for celiacs.']) {
+    'No gluten-free option available.', 'This isn\u2019t gluten-free.', 'Not gluten-friendly.', 'Not safe for celiac patients.', 'My brother has celiac disease.', 'This cannot be made gluten-free.', 'This is not at all gluten-free.', 'Unsafe for celiacs.', 'Not in the least bit gluten-free.', 'Use GF flour instead of wheat flour.']) {
     assert.equal(inNote(text), false, text);
   }
   assert.equal(flagged({ ingredients: ['1 cup all-purpose or gluten-free flour'] }), false, 'or in ingredient');
@@ -50,6 +53,19 @@ test('a generated fallback title is not read, and the link path keeps its denial
   assert.equal(fallbackTitle(source), 'example.com \u00b7 -gluten-free');
   assert.equal(flagged({ name: fallbackTitle(source), source }), false);
   assert.equal(flagged({ source: 'https://example.com/gluten-free/' }), true);
+  assert.equal(inNote('Use GF flour to make it thicker.'), true, 'to make it something else');
+});
+
+test('a title is skipped only when the preview generated it', async () => {
+  const source = 'https://gluten-free.example.com/cake';
+  const fallback = await previewRecipe(source, async () => { throw new Error('offline'); });
+  assert.deepEqual(fallback, { title: fallbackTitle(source), generated: true });
+  assert.equal(flagged({ name: fallback.title, source }), true, 'a typed title that looks generated still counts');
+  assert.equal(isGlutenFree({ ...recipeFromFile(file({ name: fallback.title, source })), titleGenerated: true }), false, 'a generated title does not');
+  const kept = checkRecipe({ id: 'dish', name: fallback.title, minutes: 0, meal: 'unspecified', source, ingredients: '', method: '', draft: true, titleGenerated: true });
+  assert.equal(kept.titleGenerated, true);
+  const renamed = checkRecipe({ id: 'dish', name: 'Cake', minutes: 0, meal: 'unspecified', previous: kept, groups: [], steps: [], draft: true });
+  assert.equal(renamed.titleGenerated, undefined);
 });
 
 test('a hand-set flag is kept', () => {
