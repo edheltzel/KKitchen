@@ -1,6 +1,6 @@
 import { Parser } from 'htmlparser2';
 import { PHOTO_MAX_BYTES, PHOTO_TYPES, type PhotoUpload } from './recipe-store.ts';
-import { sourceLabel } from './recipe-links.ts';
+import { fallbackTitle, sourceLabel } from './recipe-links.ts';
 
 const download = async (url: URL, signal: AbortSignal, request: typeof fetch, image = false) => {
   for (let hop = 0; hop <= 4; hop++) {
@@ -54,8 +54,7 @@ function videoDetails(data: string) {
 
 export async function previewRecipe(source: string, request = fetch): Promise<{ title: string; photo?: PhotoUpload }> {
   const url = new URL(source);
-  const suffix = url.pathname.split('/').filter(Boolean).pop()?.slice(-12);
-  const preview: { title: string; photo?: PhotoUpload } = { title: [sourceLabel(source), suffix].filter(Boolean).join(' · ') };
+  const preview: { title: string; photo?: PhotoUpload } = { title: fallbackTitle(source) };
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 4500);
   try {
