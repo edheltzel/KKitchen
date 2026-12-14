@@ -18,7 +18,7 @@ const MENTION = new RegExp(
 const INITIALS = new RegExp(`${WORD}GF${END}`, 'gu');
 const NOT = String.raw`\b(?:no|not|non|never|without|cannot|can't|isn't|aren't|wasn't|weren't|doesn't|don't)`;
 const DENIED_BEFORE = new RegExp(`(?:${NOT}[ -]+(?:[^\\s,;]+[ -]+){0,3}|\\bnot in the least(?: bit)? )$`, 'i');
-const CONTAINS = new RegExp(`${WORD}(?:contains?|has|have|includes?)[ ]+gluten(?![ -]?(?:free|friendly))${END}`, 'giu');
+const CONTAINS = new RegExp(`${WORD}(?:contains?|has|have|includes?):?[ ]+(?:(?:vital[ ])?wheat[ ]|traces?[ ]of[ ])?gluten(?![ -]?(?:free|friendly))${END}`, 'giu');
 const NOT_A_DENIAL = /\b(?:not only|no[ -]bake)\b/gi;
 const SUBSTITUTION_BEFORE = /\b(?:swap(?: in| for)?|substitut\w*|replace|instead|optional|(?:can|could|may|might) be(?: made)?|make (?:it|this|them)|to make|if you|or)[:,]?\s+(?:\S+\s+){0,2}$/i;
 const OFFER_AFTER = /^\s*\(?(?:option|options|optional|version|variation|alternative|substitut)|^(?:\s+\S+){0,3}\s+(?:to make (?:it|this|them) (?:gluten|gf)|instead|in place of)\b/i;
@@ -39,7 +39,7 @@ const wrapped = (segment: string, start: number, end: number): boolean => {
 };
 
 export const saysContainsGluten = (text: string): boolean =>
-  segments(text).some((segment) => [...segment.matchAll(CONTAINS)].some((m) => !DENIED_BEFORE.test(segment.slice(0, m.index))));
+  segments(text).some((segment) => [...segment.matchAll(CONTAINS)].some((m) => !DENIED_BEFORE.test(segment.slice(0, m.index).replace(NOT_A_DENIAL, ' '))));
 
 export const saysGlutenFree = (text: string): boolean =>
   segments(text).some((segment) =>
@@ -66,7 +66,6 @@ export const generatedTitle = (recipe: Searched): boolean =>
 
 /** Read time only: nothing here is stored, so editing the words away drops the match. */
 export const isGlutenFree = (recipe: Searched): boolean => {
-  if (recipe.glutenFreePerSource === true) return true;
   const texts = [
     generatedTitle(recipe) ? '' : recipe.name,
     linkWords(recipe.source),
@@ -74,5 +73,6 @@ export const isGlutenFree = (recipe: Searched): boolean => {
     ...(recipe.notes ?? []),
     ...recipe.steps.map((s) => s.text),
   ];
-  return !texts.some(saysContainsGluten) && texts.some(saysGlutenFree);
+  if (texts.some(saysContainsGluten)) return false;
+  return recipe.glutenFreePerSource === true || texts.some(saysGlutenFree);
 };
