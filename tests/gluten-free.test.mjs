@@ -76,6 +76,7 @@ test('a saved link recipe from before titleGenerated is backfilled from its lega
   const source = 'https://gluten-free.example.com/cake';
   const legacy = fallbackTitle(source);
   assert.equal(isGlutenFree(linkOnly({ name: legacy, source })), false, 'legacy fallback title, flag absent');
+  assert.equal(isGlutenFree(linkOnly({ name: legacy, source, groups: [{ items: [] }] })), false, 'legacy link saved with an empty group');
   assert.equal(isGlutenFree(linkOnly({ name: legacy, source, titleGenerated: false })), true, 'typed on purpose');
   assert.equal(isGlutenFree(linkOnly({ name: 'Gluten-free cake', titleGenerated: 'false' })), true, 'a string is not the flag');
   assert.equal(isGlutenFree(linkOnly({ name: legacy, source, titleGenerated: 'true' })), true, 'a string is not the flag');
