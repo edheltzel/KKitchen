@@ -57,4 +57,9 @@ The seed is the schema only. To load the bundled recipes into an empty editor, s
 
 - `npm test` leaves the example fixture in `dist` and `.cloudflare/output`, so never deploy that output with `cf deploy --prebuilt`. Run `npm test && npm run deploy`: the deploy script rebuilds the plain site before uploading it.
 - In the plain build, the Worker renders recipe and cook links; `dist` does not contain a static `recipe/` or `cook/` directory. Verify the bundled links through a local Worker before publishing.
-- A rollback does the same in its temp folder: `npm ci && npm test && npm run deploy`.
+
+### Roll back the Worker
+
+Pause pushes to master. In Cloudflare, open the kriskitchen Worker, then Deployments. Roll back to the last successful version recorded before the change. Verify that a signed-in user can open a known dinner and photo and that anonymous requests are denied. This restores code, not D1, R2 or KV data. Do not delete or recreate bindings.
+
+For a source rollback, use a fresh checkout of the known-good commit. With `cloudflare.config.ts`, run `npm ci && npm test && npm run deploy`. For the pre-cutover revision `ac1a72d`, there is no deploy script. Use a clean checkout with no fixture environment, run `npm ci && npm run build && npx wrangler deploy --dry-run`, verify the Worker and bindings, then run `npx wrangler deploy`. Before reverting master to that revision, restore the Workers Builds production deploy command to `npx wrangler deploy`. Keep `npm run build` as the build command. Resume pushes only when the production command matches the configuration on master.
