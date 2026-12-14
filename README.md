@@ -2,6 +2,14 @@
 
 Recipes site for the family. Local-only for now.
 
+## Before the first local build, test, dev server or preview with cf
+
+Stop the kitchen and pilot servers first. Even `npm test` can create the new kitchen store. In the repository root, back up the entire existing `.wrangler/state` directory outside the checkout. Keep the kitchen separate from the editor under `pilot/`.
+
+If the old kitchen store exists and `.cloudflare/state` does not, run `mkdir -p .cloudflare && test ! -e .cloudflare/state && cp -Rp .wrangler/state .cloudflare/state`. Copy the whole tree, not just SQLite files. If both stores exist, stop and preserve both; do not overwrite or combine them. Keep the original and backup until you have opened an existing week and a saved photo in the local preview.
+
+For a fresh kitchen with neither store, install dependencies first. Run `npx cf d1 migrations apply <database-id> --local` using the D1 ID from `cloudflare.config.ts`. Keep `--local` so production is untouched. The pilot has its own transfer instructions below.
+
 Stack: Astro + Tailwind CSS 4 + daisyUI 5 (versions pinned exactly in `package.json`), with two themes: `kk-light` and `kk-dark` (automatic via `prefers-color-scheme`).
 
 ```
