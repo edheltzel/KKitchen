@@ -57,7 +57,7 @@ type Searched = Pick<ExampleRecipe, 'name' | 'groups' | 'steps' | 'glutenFreePer
 // Before titleGenerated existed, a link-only recipe kept the fallback title; only an absent flag falls back to comparing it.
 const generatedTitle = (recipe: Searched): boolean =>
   recipe.titleGenerated === true ||
-  (recipe.titleGenerated === undefined && !!recipe.source && URL.canParse(recipe.source) && !recipe.steps.length && !recipe.groups?.length && recipe.name === fallbackTitle(recipe.source));
+  (recipe.titleGenerated === undefined && !!recipe.source && URL.canParse(recipe.source) && !recipe.steps.length && !recipe.groups?.some((g) => g.items.length) && recipe.name === fallbackTitle(recipe.source));
 
 /** Read time only: nothing here is stored, so editing the words away drops the match. */
 export const isGlutenFree = (recipe: Searched): boolean => {
