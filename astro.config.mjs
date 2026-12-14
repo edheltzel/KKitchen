@@ -20,6 +20,7 @@ export default defineConfig({
     },
   }] : [],
   vite: {
+    define: { 'process.env.KK_DATA': JSON.stringify(process.env.KK_DATA ?? '') },
     plugins: [tailwindcss()],
   },
 });

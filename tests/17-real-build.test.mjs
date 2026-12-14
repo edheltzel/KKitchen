@@ -90,6 +90,9 @@ test('leak scan: no example recipe, fixture-only text or vault path anywhere in 
     'FieldNotes', 'iCloud', 'Mobile Documents', 'Obsidian', '/Users/',
   ];
   const files = walk(out);
+  for (const file of files.filter((f) => f.includes('/bundle/') && /\.m?js$/.test(f))) {
+    assert.doesNotMatch(readFileSync(file, 'utf8'), /example-[1-7]\b/, file);
+  }
   assert.ok(files.length > 10);
   for (const f of files.filter((f) => !/\.(png|ico|woff2?|jpg|jpeg|webp|map)$/.test(f) && !f.includes('/bundle/'))) {
     const s = readFileSync(f, 'utf8');

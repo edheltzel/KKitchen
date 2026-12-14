@@ -9,7 +9,7 @@
     "dev": "astro dev",
     "build": "KK_DATA= astro build && node scripts/test-pages.mjs --plain",
     "preview": "astro preview",
-    "deploy": "KK_DATA= cf deploy",
+    "deploy": "npm run build && KK_DATA= cf deploy --prebuilt",
     "astro": "astro",
     "typecheck": "astro check && astro sync --root pilot && tsc -p pilot --noEmit",
     "build:fixture": "KK_DATA=fixture astro build && KK_DATA=fixture node scripts/test-pages.mjs",
