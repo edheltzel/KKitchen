@@ -15,6 +15,7 @@ export type RecipeInput = {
   photo?: PhotoUpload;
   importedPhoto?: boolean;
   draft?: boolean;
+  titleGenerated?: boolean;
 } & ({ ingredients: string; method: string; addedBy?: ExampleRecipe['addedBy']; previous?: never } | (RecipeStructure & { previous: ExampleRecipe }));
 
 export interface PhotoUpload {
@@ -92,6 +93,7 @@ export const checkRecipe = (input: RecipeInput): ExampleRecipe => {
     ...(input.previous ?? (input.addedBy && { addedBy: input.addedBy })),
     id: input.id,
     name: input.name.trim(),
+    titleGenerated: input.titleGenerated ?? (previous ? (previous.name === input.name.trim() ? (typeof previous.titleGenerated === 'boolean' ? previous.titleGenerated : undefined) : false) : false),
     source,
     minutes: input.minutes,
     meal: input.meal as ExampleRecipe['meal'],

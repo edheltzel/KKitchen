@@ -3,6 +3,7 @@ import RatingBlock from './RatingBlock.astro';
 import RecipeTile from './RecipeTile.astro';
 import PlanBlock from './PlanBlock.astro';
 import { recipeHref, sourceLabel } from '../lib/recipe-links';
+import { isGlutenFree } from '../lib/gluten-free';
 import { cardTime, confirmedTags, exampleTitle, isFixture, type ExampleRecipe } from '../data/examples';
 
 interface Props {
@@ -27,7 +28,7 @@ export const prerender = true;
   data-meal={recipe.meal}
   data-minutes={linked && !recipe.minutes ? undefined : recipe.minutes}
   data-diet={tags.join('|')}
-  data-source-stated={recipe.glutenFreePerSource ? '' : undefined}
+  data-source-stated={isGlutenFree(recipe) ? '' : undefined}
 >
   <figure class="relative">
     <RecipeTile recipe={recipe} class="aspect-[5/4] w-full" />

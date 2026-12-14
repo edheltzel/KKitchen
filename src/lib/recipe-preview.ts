@@ -1,6 +1,6 @@
 import { Parser } from 'htmlparser2';
 import { PHOTO_MAX_BYTES, PHOTO_TYPES, type PhotoUpload } from './recipe-store.ts';
-import { sourceLabel } from './recipe-links.ts';
+import { fallbackTitle, sourceLabel } from './recipe-links.ts';
 
 const download = async (url: URL, signal: AbortSignal, request: typeof fetch, image = false) => {
   for (let hop = 0; hop <= 4; hop++) {
@@ -52,10 +52,9 @@ function videoDetails(data: string) {
   }
 }
 
-export async function previewRecipe(source: string, request = fetch): Promise<{ title: string; photo?: PhotoUpload }> {
+export async function previewRecipe(source: string, request = fetch): Promise<{ title: string; generated?: true; photo?: PhotoUpload }> {
   const url = new URL(source);
-  const suffix = url.pathname.split('/').filter(Boolean).pop()?.slice(-12);
-  const preview: { title: string; photo?: PhotoUpload } = { title: [sourceLabel(source), suffix].filter(Boolean).join(' · ') };
+  const preview: { title: string; generated?: true; photo?: PhotoUpload } = { title: fallbackTitle(source), generated: true };
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 4500);
   try {
@@ -90,6 +89,7 @@ export async function previewRecipe(source: string, request = fetch): Promise<{ 
     const caption = raw.replace(/^.{1,100} on Instagram: ["“]?/i, '').replace(/["”]$/, '').split(/\n|\s+#/)[0];
     const name = caption.replace(/\s+/g, ' ').trim();
     if (name && !/^(instagram$|tiktok$|tiktok - make your day|log in|login|sign in|access denied|just a moment)/i.test(name)) {
+      delete preview.generated;
       preview.title = name.length > 80 ? Array.from(name).slice(0, 77).join('').replace(/\s+\S*$/, '') + '…' : name;
     }
     const covers = new Set(['og:image:secure_url', 'og:image', 'twitter:image', 'twitter:image:src'].map((key) => meta.get(key)));

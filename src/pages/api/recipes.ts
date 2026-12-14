@@ -52,7 +52,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     const canImport = source && !photo && (!existing?.photo || (existing.importedPhoto && source !== existing.source));
     const cover = canImport ? (preview ?? await previewRecipe(source)).photo : undefined;
     const recipe = await store.save({
-      ...structure, id, name, source, draft, photo: photo ?? cover, importedPhoto: !!cover,
+      ...structure, id, name, titleGenerated: preview?.generated, source, draft, photo: photo ?? cover, importedPhoto: !!cover,
       minutes: Number(text('minutes')) || 0, meal: quick ? 'unspecified' : text('meal'),
     }, etag);
     await ensureRecipe(env.DB, recipe.id);

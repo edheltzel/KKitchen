@@ -1,5 +1,6 @@
 ---
 import { sourceLabel } from '../lib/recipe-links';
+import { isGlutenFree } from '../lib/gluten-free';
 import Base from '../layouts/Base.astro';
 import Banners from '../components/Banners.astro';
 import TicksBanner from '../components/TicksBanner.astro';
@@ -42,7 +43,7 @@ const creator = PEOPLE.find((person) => person === recipe.addedBy);
       <div class="mt-3 md:mt-0">
         <h1 class="text-3xl font-extrabold leading-tight tracking-tight">{title}</h1>
         <p class="mt-1 font-mono text-[14px] text-kk-muted">{linked ?? recipeMeta(recipe)}{linked && recipe.minutes > 0 && ` · ${cardTime(recipe)}`}</p>
-        {recipe.glutenFreePerSource && <p data-role="recipe-label" class="mt-1 text-[13px] text-kk-muted">Gluten-free per the original recipe</p>}
+        {isGlutenFree(recipe) && <p data-role="recipe-label" class="mt-1 text-[13px] text-kk-muted">Gluten-free per the original recipe</p>}
         {tags.length > 0 && (
           <ul class="mt-2 flex flex-wrap gap-2" aria-label="Tags">
             {tags.map((tag) => <li class="kk-tag badge badge-outline border-base-300 bg-kk-card font-bold">{tag}</li>)}

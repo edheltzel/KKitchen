@@ -2,12 +2,13 @@
 import { filterOptions, type ExampleRecipe } from '../data/examples';
 import { LIKED_OPTIONS } from '../scripts/ratings';
 import { chipClass } from '../lib/ui';
+import { isGlutenFree } from '../lib/gluten-free';
 
 interface Props { recipes: readonly ExampleRecipe[] }
 const { recipes } = Astro.props;
 const options = filterOptions(recipes);
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-const hasSourceFlag = recipes.some((r) => r.glutenFreePerSource);
+const hasSourceFlag = recipes.some(isGlutenFree);
 const groups = [
   { id: 'source', title: 'From the source', note: 'Shown only when the original recipe says so.', items: hasSourceFlag ? [{ value: 'stated', label: 'Gluten-free per source' }] : [] },
   { id: 'meal', title: 'Meal type', items: options.meal.map((v) => ({ value: v, label: cap(v) })) },
