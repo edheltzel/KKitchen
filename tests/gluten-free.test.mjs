@@ -110,6 +110,9 @@ test('qualified contains-gluten statements, no-bake and a hand-set flag cannot e
     assert.equal(flagged({ notes: [text, crackers] }), false, text);
   }
   assert.equal(flagged({ flag: true, notes: ['Avoid soy sauce that contains gluten.'] }), true, 'an instruction to avoid an ingredient');
+  for (const text of ['If you have celiac disease, avoid this dish, which contains gluten.', 'For this recipe I use soy sauce that contains gluten.', 'Avoid it, since it contains gluten.', 'Avoid the recipe that contains gluten.']) {
+    assert.equal(flagged({ flag: true, notes: [text] }), false, text);
+  }
   assert.equal(flagged({ flag: true, notes: ['Avoid soy sauce that contains gluten.', 'This recipe contains gluten.'] }), false, 'a separate warning still blocks');
   assert.equal(flagged({ flag: true }), true, 'hand-set flag alone');
   assert.equal(inNote('Contains gluten-free oats.'), true, 'contains gluten-free oats');
