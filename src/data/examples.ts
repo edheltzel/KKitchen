@@ -48,6 +48,8 @@ export interface ExampleRecipe {
   wait?: string;
   /** Set only when the source says gluten-free. The only input to the recipe-page label and the "Gluten-free per source" chip; no tag, no badge, nothing inferred. */
   glutenFreePerSource?: true;
+  /** Set when the name is the fallback made from the link because no preview title was found; the gluten-free scan skips it. */
+  titleGenerated?: true;
   serves: number;
   groups: readonly IngredientGroup[];
   steps: readonly Step[];

@@ -1,5 +1,4 @@
 import type { ExampleRecipe } from '../data/examples.ts';
-import { fallbackTitle } from './recipe-links.ts';
 
 // The rule: a mention counts unless a denial or a substitution wraps it. Text is normalized first (accents, spaces, hyphens, apostrophes).
 const WORD = String.raw`(?<![\p{L}\p{N}])`;
@@ -17,9 +16,10 @@ const MENTION = new RegExp(
 );
 const INITIALS = new RegExp(`${WORD}GF${END}`, 'gu');
 const NOT = String.raw`\b(?:no|not|non|never|without|cannot|can't|isn't|aren't|wasn't|weren't|doesn't|don't)`;
-const DENIED_BEFORE = new RegExp(`${NOT}[ -]+(?:[^\\s,;]+[ -]+){0,3}$`, 'i');
+const DENIED_BEFORE = new RegExp(`(?:${NOT}[ -]+(?:[^\\s,;]+[ -]+){0,3}|\\bnot in the least(?: bit)? )$`, 'i');
+const NOT_A_DENIAL = /\b(?:not only|no[ -]bake)\b/gi;
 const SUBSTITUTION_BEFORE = /\b(?:swap(?: in| for)?|substitut\w*|replace|instead|optional|(?:can|could|may|might) be(?: made)?|make (?:it|this|them)|to make|if you|or)[:,]?\s+(?:\S+\s+){0,2}$/i;
-const OFFER_AFTER = /^\s*\(?(?:option|options|optional|version|variation|alternative|substitut)|^(?:\s+\S+){0,3}\s+to make (?:it|this|them)\b/i;
+const OFFER_AFTER = /^\s*\(?(?:option|options|optional|version|variation|alternative|substitut)|^(?:\s+\S+){0,3}\s+(?:to make (?:it|this|them) (?:gluten|gf)|instead|in place)\b/i;
 
 const normalize = (text: string): string =>
   text
@@ -32,7 +32,7 @@ const normalize = (text: string): string =>
 const segments = (text: string): string[] => normalize(text).split(/\n|(?<=[.!?;])\s+/).map((s) => s.trim()).filter(Boolean);
 
 const wrapped = (segment: string, start: number, end: number): boolean => {
-  const before = segment.slice(0, start);
+  const before = segment.slice(0, start).replace(NOT_A_DENIAL, ' ');
   return DENIED_BEFORE.test(before) || SUBSTITUTION_BEFORE.test(before) || OFFER_AFTER.test(segment.slice(end));
 };
 
@@ -51,14 +51,13 @@ const linkWords = (source?: string): string => {
   return path.replace(/[/_+-]+/g, ' ');
 };
 
-type Searched = Pick<ExampleRecipe, 'name' | 'groups' | 'steps' | 'glutenFreePerSource'> & Partial<Pick<ExampleRecipe, 'source' | 'notes'>>;
+type Searched = Pick<ExampleRecipe, 'name' | 'groups' | 'steps' | 'glutenFreePerSource'> & Partial<Pick<ExampleRecipe, 'source' | 'notes' | 'titleGenerated'>>;
 
 /** Read time only: nothing here is stored, so editing the words away drops the match. */
 export const isGlutenFree = (recipe: Searched): boolean => {
   if (recipe.glutenFreePerSource === true) return true;
-  const generated = recipe.source && URL.canParse(recipe.source) && recipe.name === fallbackTitle(recipe.source);
   const texts = [
-    generated ? '' : recipe.name,
+    recipe.titleGenerated ? '' : recipe.name,
     linkWords(recipe.source),
     ...(recipe.groups ?? []).flatMap((g) => g.items.map((i) => i.text)),
     ...(recipe.notes ?? []),

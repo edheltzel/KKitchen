@@ -52,9 +52,9 @@ function videoDetails(data: string) {
   }
 }
 
-export async function previewRecipe(source: string, request = fetch): Promise<{ title: string; photo?: PhotoUpload }> {
+export async function previewRecipe(source: string, request = fetch): Promise<{ title: string; generated?: true; photo?: PhotoUpload }> {
   const url = new URL(source);
-  const preview: { title: string; photo?: PhotoUpload } = { title: fallbackTitle(source) };
+  const preview: { title: string; generated?: true; photo?: PhotoUpload } = { title: fallbackTitle(source), generated: true };
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 4500);
   try {
@@ -89,6 +89,7 @@ export async function previewRecipe(source: string, request = fetch): Promise<{ 
     const caption = raw.replace(/^.{1,100} on Instagram: ["“]?/i, '').replace(/["”]$/, '').split(/\n|\s+#/)[0];
     const name = caption.replace(/\s+/g, ' ').trim();
     if (name && !/^(instagram$|tiktok$|tiktok - make your day|log in|login|sign in|access denied|just a moment)/i.test(name)) {
+      delete preview.generated;
       preview.title = name.length > 80 ? Array.from(name).slice(0, 77).join('').replace(/\s+\S*$/, '') + '…' : name;
     }
     const covers = new Set(['og:image:secure_url', 'og:image', 'twitter:image', 'twitter:image:src'].map((key) => meta.get(key)));

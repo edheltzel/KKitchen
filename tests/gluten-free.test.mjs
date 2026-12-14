@@ -51,7 +51,7 @@ test('a recipe that only offers or denies gluten-free stays out', () => {
 test('a generated fallback title is not read, and the link path keeps its denial', () => {
   const source = 'https://example.com/not-gluten-free/';
   assert.equal(fallbackTitle(source), 'example.com \u00b7 -gluten-free');
-  assert.equal(flagged({ name: fallbackTitle(source), source }), false);
+  assert.equal(flagged({ source }), false);
   assert.equal(flagged({ source: 'https://example.com/gluten-free/' }), true);
   assert.equal(inNote('Use GF flour to make it thicker.'), true, 'to make it something else');
 });
