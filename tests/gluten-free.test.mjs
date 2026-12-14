@@ -100,6 +100,16 @@ test('a clear statement that the recipe contains gluten blocks the label everywh
   assert.equal(inNote('Contains no gluten. Gluten-free.'), true, 'contains no gluten');
 });
 
+test('qualified contains-gluten statements, no-bake and a hand-set flag cannot earn the label', () => {
+  const crackers = 'Serve with gluten-free crackers.';
+  for (const text of ['Contains wheat gluten.', 'May contain traces of gluten.', 'Contains: gluten, dairy.', 'Contains vital wheat gluten.', 'This no-bake dessert contains gluten.', 'This is not only tasty, it contains gluten.']) {
+    assert.equal(flagged({ notes: [text, crackers] }), false, text);
+  }
+  assert.equal(flagged({ flag: true, notes: ['Contains gluten.'] }), false, 'hand-set flag overridden');
+  assert.equal(flagged({ flag: true }), true, 'hand-set flag alone');
+  assert.equal(inNote('Contains gluten-free oats.'), true, 'contains gluten-free oats');
+});
+
 test('a link category alone is not a claim, only the final slug is', () => {
   assert.equal(flagged({ source: 'https://example.com/gluten-free-recipes/regular-wheat-bread' }), false, 'category segment');
   assert.equal(flagged({ source: 'https://example.com/gluten-free/recipes/wheat-bread/' }), false, 'earlier directory');
