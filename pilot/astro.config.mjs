@@ -9,7 +9,7 @@ export default defineConfig({
   output: 'server',
   site: 'http://127.0.0.1:8788',
   devToolbar: { enabled: false },
-  adapter: cloudflare({ configPath: './wrangler.jsonc', sessionKVBindingName: 'SESSION' }),
+  adapter: cloudflare({ sessionKVBindingName: 'SESSION' }),
   integrations: [
     react(),
     emdash({

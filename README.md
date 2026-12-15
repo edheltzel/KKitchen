@@ -2,6 +2,14 @@
 
 Recipes site for the family. Local-only for now.
 
+## Before the first local build, test, dev server or preview with cf
+
+Stop the kitchen and pilot servers first. Even `npm test` can create the new kitchen store. In the repository root, back up the entire existing `.wrangler/state` directory outside the checkout. Keep the kitchen separate from the editor under `pilot/`.
+
+If the old kitchen store exists and `.cloudflare/state` does not, run `mkdir -p .cloudflare && test ! -e .cloudflare/state && cp -Rp .wrangler/state .cloudflare/state`. Copy the whole tree, not just SQLite files. If both stores exist, stop and preserve both; do not overwrite or combine them. Keep the original and backup until you have opened an existing week and a saved photo in the local preview.
+
+For a fresh kitchen with neither store, install dependencies first. Run `npx cf d1 migrations apply <database-id> --local` using the D1 ID from `cloudflare.config.ts`. Keep `--local` so production is untouched. The pilot has its own transfer instructions below.
+
 Stack: Astro + Tailwind CSS 4 + daisyUI 5 (versions pinned exactly in `package.json`), with two themes: `kk-light` and `kk-dark` (automatic via `prefers-color-scheme`).
 
 ```
@@ -33,6 +41,8 @@ The browser checks use `google-chrome` on `PATH` on Linux, including in hosted r
 
 ## Local recipe pilot
 
+Before starting an existing pilot on the new adapter, stop the editor and back up `pilot/.wrangler/state`. If `pilot/.cloudflare/state` does not exist, create `pilot/.cloudflare` and copy the complete state with `cp -Rp pilot/.wrangler/state pilot/.cloudflare/state`. Keep the original until you verify drafts, revisions and photos. If both stores exist, do not overwrite either.
+
 Copy `pilot/.dev.vars.example` to `pilot/.dev.vars` and choose `PILOT_IMPORT_SECRET` and `PILOT_EDITOR_SECRET` before starting the pilot. The editor reads that file only when it starts. If you create or change the file while it is running, stop the pilot and start it again. The file stays on this computer. Signing in does not reveal it.
 
 `npm run pilot` then starts a separate editor on 127.0.0.1, port 8788. It has its own database and photo bucket, and it does not read or write the kitchen's recipes, photos, or cooking records. There is no deploy command. Publishing a draft changes only that local copy. Timed publishing is off.
@@ -45,6 +55,12 @@ The seed is the schema only. To load the bundled recipes into an empty editor, s
 
 ## Publishing
 
-- `npm test` leaves the example fixture in `dist`, so a deploy must never go straight after it. Run `npm test && rm -rf dist && npm run build`, then deploy.
+- `npm test` leaves the example fixture in `dist` and `.cloudflare/output`, so never deploy that output with `cf deploy --prebuilt`. Run `npm test && npm run deploy`: the deploy script rebuilds the plain site before uploading it.
 - In the plain build, the Worker renders recipe and cook links; `dist` does not contain a static `recipe/` or `cook/` directory. Verify the bundled links through a local Worker before publishing.
-- A rollback does the same in its temp folder: `npm ci && npm test && rm -rf dist && npm run build`, then deploy.
+
+### Roll back the Worker
+
+1. Freeze pushes to master and pause automatic deployments. Drain or cancel pending builds. Record the active version and its bindings for diagnosis only. Use the last known-good deployment as the baseline. Compare its D1 ID, R2 bucket name and SESSION namespace ID against the generated deployment configuration, not just the names in a dry run. A rollback restores code, not data. Do not delete or recreate bindings.
+2. For immediate recovery, open the kriskitchen Worker in Cloudflare Deployments and roll back to the last successful version recorded before the change. If a source deploy is needed, use a fresh checkout of the known-good revision, no fixture environment, and the existing authorized production account. Authenticate the CLI using its normal login or inject the approved deployment credential through the operator’s secret manager, never a file in the checkout. Verify the target account and kriskitchen bindings before publishing.
+3. For a cf revision, use `npm ci && npm test && npm run build && npx cf deploy --prebuilt --dry-run`. Check bindings before running `npx cf deploy --prebuilt`. For the pre-cutover revision `ac1a72d` there is no deploy script. Pin the last known-good SESSION namespace in that checkout’s `wrangler.jsonc` using `"kv_namespaces": [{"binding":"SESSION","id":"<last known-good SESSION namespace ID>"}]`. Update the legacy `tests/21-wrangler-config.test.mjs` assertion to require exactly that SESSION binding instead of rejecting all KV bindings. Keep the other guards. Run `npm ci && npm test`, then build from a fresh output directory with `npm run build && npx wrangler deploy --dry-run`, verify all three bindings against the same last known-good deployment, then run `npx wrangler deploy`. Stop on any mismatch.
+4. For every path, verify the active version. With caching disabled, open a known saved dinner and fetch an uploaded photo while signed in. Confirm the same private routes deny anonymous requests. Keep automatic deployments paused until master contains the restored code and bindings, the checks pass, and Workers Builds uses `npm run build` with the matching deploy command: `npx wrangler deploy` for Wrangler or `npx cf deploy --prebuilt` for cf.

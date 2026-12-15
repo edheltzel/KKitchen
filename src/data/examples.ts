@@ -70,7 +70,8 @@ export interface ExampleRecipe {
 const it = (id: string, text: string): Ingredient => ({ id, text });
 const step = (text: string, ...uses: string[]): Step => (uses.length > 0 ? { text, uses } : { text });
 
-const fixtureNotes: readonly ExampleRecipe[] = [
+export const isFixture: boolean = process.env.KK_DATA === 'fixture';
+const fixtureNotes: readonly ExampleRecipe[] = isFixture ? [
   { id: 'example-1', name: 'Weeknight Pasta', minutes: 25, meal: 'dinner', approved: true,
     ingredients: ['spaghetti', 'tomato', 'garlic', 'olive oil'], tags: [{ label: 'Meatless', confirmed: true }],
     prep: 10, cook: 15, serves: 4, source: 'https://example.com/example-pasta',
@@ -151,13 +152,7 @@ const fixtureNotes: readonly ExampleRecipe[] = [
     prep: 5, cook: 0, serves: 1,
     groups: [{ items: [it('saffron', 'A pinch of saffron')] }],
     steps: [step('Draft only.')] },
-];
-
-/**
- * True only when KK_DATA=fixture is set (npm test). A plain build or `npm run build` has it false and ships the real recipes.
- * The build prerenders inside workerd, which cannot see the shell's environment, so the value also comes through wrangler.jsonc's vars.
- */
-export const isFixture: boolean = (process.env.KK_DATA || (globalThis as { KK_DATA?: string }).KK_DATA) === 'fixture';
+] : [];
 
 const notes: readonly ExampleRecipe[] = isFixture ? fixtureNotes : await recipesFromFiles();
 

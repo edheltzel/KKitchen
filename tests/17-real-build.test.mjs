@@ -1,13 +1,12 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, statSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { root, decode, theme, contrast } from './helpers.mjs';
 import { realNotes } from '../src/data/recipes.ts';
 import { parseState } from '../src/scripts/browse-state.ts';
-import { kitchenWorker, renderTestPages } from '../scripts/test-pages.mjs';
+import { buildInto, kitchenWorker, renderTestPages } from '../scripts/test-pages.mjs';
 
 // Render a plain Worker build into a separate folder so fixture markup cannot satisfy these checks.
 const IDS = ['fried-chicken', 'high-protein-brownies', 'slow-cooker-roast'];
@@ -20,17 +19,15 @@ let temp;
 let built;
 let out;
 const page = (rel) => decode(readFileSync(join(out, rel), 'utf8'));
-const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)]));
+const walk = (dir) => readdirSync(dir, { withFileTypes: true })
+  .filter((e) => !(e.name === 'assets' && dir.includes('/.cloudflare/')))
+  .flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)]));
 
 before(async () => {
   temp = mkdtempSync(join(tmpdir(), 'kk-real-'));
   built = process.env.KK_REAL_DIST ?? join(temp, 'build');
   out = join(temp, 'rendered');
-  const env = { ...process.env };
-  delete env.KK_DATA;
-  if (!process.env.KK_REAL_DIST) {
-    execFileSync(join(root, 'node_modules/.bin/astro'), ['build', '--outDir', built], { cwd: root, env, stdio: 'pipe' });
-  }
+  if (!process.env.KK_REAL_DIST) buildInto(built);
   cpSync(built, out, { recursive: true });
   await renderTestPages(built, realNotes, out);
 });
@@ -93,8 +90,11 @@ test('leak scan: no example recipe, fixture-only text or vault path anywhere in 
     'FieldNotes', 'iCloud', 'Mobile Documents', 'Obsidian', '/Users/',
   ];
   const files = walk(out);
+  for (const file of files.filter((f) => f.includes('/bundle/') && /\.m?js$/.test(f))) {
+    assert.doesNotMatch(readFileSync(file, 'utf8'), /example-[1-7]\b/, file);
+  }
   assert.ok(files.length > 10);
-  for (const f of files.filter((f) => !/\.(png|ico|woff2?|jpg|jpeg|webp|map)$/.test(f) && !f.includes('/server/'))) {
+  for (const f of files.filter((f) => !/\.(png|ico|woff2?|jpg|jpeg|webp|map)$/.test(f) && !f.includes('/bundle/'))) {
     const s = readFileSync(f, 'utf8');
     for (const b of banned) assert.ok(!s.includes(b), `${f.slice(out.length)} contains ${b}`);
   }
@@ -155,7 +155,7 @@ const KEPT = {
 test('no gluten-free claim anywhere in the real build, except exactly the kept ingredient lines and source links', () => {
   // The bundled recipe files repeat the source data, including glutenFreePerSource. The pages are what a person sees.
 // The server bundle repeats the source data, including glutenFreePerSource, for the live recipe route. The pages are what a person sees.
-const textFiles = walk(out).filter((f) => !/\.(png|ico|woff2?|jpg|jpeg|webp)$/.test(f) && !f.includes('recipe-files_') && !f.includes('/server/'));
+const textFiles = walk(out).filter((f) => !/\.(png|ico|woff2?|jpg|jpeg|webp)$/.test(f) && !f.includes('recipe-files_') && !f.includes('/bundle/'));
   assert.ok(textFiles.length > 10);
   const seen = {};
   for (const f of textFiles) {
@@ -185,7 +185,7 @@ test('the "Gluten-free per the original recipe" label is on the fried chicken an
     if (rel === 'index.html') text = text.split('>Gluten-free per source<').join(''); // the chip text is allowed on the home page only
     assert.ok(!/gluten-free/i.test(text), `${rel} has no Gluten-free text`);
   }
-  for (const f of walk(out).filter((f) => !/\.(png|ico|woff2?|jpg|jpeg|webp|map)$/.test(f) && !f.includes('/server/'))) {
+  for (const f of walk(out).filter((f) => !/\.(png|ico|woff2?|jpg|jpeg|webp|map)$/.test(f) && !f.includes('/bundle/'))) {
     assert.ok(!/verified|certified/i.test(readFileSync(f, 'utf8').replace(/<script[\s\S]*?<\/script>/g, '')), `${f.slice(out.length)} has no verified or certified wording`);
   }
 });

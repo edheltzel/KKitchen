@@ -2,21 +2,16 @@
 // It builds into a temp folder first, so it works whatever ./dist holds (npm test leaves the fixture build there), and
 // it only reads: no deploy, no upload. Chrome quits about 30 s after launch, so the build is done before Chrome starts.
 // Run: timeout 120 node e2e/gf-filter-real.e2e.mjs
-import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { startHarness } from './harness.mjs';
 import { gfFlow, leftOutCheck } from './gf-filter-flow.mjs';
-import { renderTestPages } from '../scripts/test-pages.mjs';
+import { buildInto, renderTestPages } from '../scripts/test-pages.mjs';
 import { realNotes } from '../src/data/recipes.ts';
 
-const root = fileURLToPath(new URL('..', import.meta.url));
 const out = mkdtempSync(join(tmpdir(), 'kk-gf-real-'));
-const env = { ...process.env };
-delete env.KK_DATA;
-execFileSync(join(root, 'node_modules/.bin/astro'), ['build', '--outDir', out], { cwd: root, env, stdio: 'pipe' });
+buildInto(out);
 await renderTestPages(out, realNotes);
 const h = await startHarness({ dist: out });
 try {
