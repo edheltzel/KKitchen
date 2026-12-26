@@ -41,17 +41,23 @@ export function scaledIngredient(line: string, ratio: number): string {
     if (!end) {
       if (/^-inch\b/i.test(after)) return line;
       if (before.trim() || (!unit && /^\S/.test(after))) return unchanged;
-    } else if (/^(?:\s*%|-inch\b)/i.test(after) || /^\d{2}\/\d{2}$/.test(original)) {
+    } else if (/^(?:\s*%|[-\s]+inch(?:es)?\b)/i.test(after) ||
+      (/^\d{2}\/\d{1,2}$/.test(original) && original.split('/').map(Number).reduce((a, b) => a + b) === 100)) {
+      continue;
+    } else if (!unit && /^\s*(?:pieces?|slices?|parts?|chunks?|wedges?|cubes?)\b/i.test(after) && /\b(?:cut|diced|sliced|divided)\b/i.test(before)) {
       continue;
     } else if (/\(\s*$/.test(before)) {
       if (!unit) return unchanged;
       const closing = after.slice(unit.length).match(/^\s*\)\s*/);
       if (!closing) return unchanged;
-      if (/^\s*\(\s*$/.test(before) || container.test(before) || after.slice(unit.length + closing[0].length).search(container) === 0) continue;
+      if (!measure.test(before) && !/^\s*scoops?\s+of\b/i.test(before)) {
+        if (/^\s*\(\s*$/.test(before) || container.test(before) ||
+          /\b(?:blocks?|sticks?|heads?|envelopes?|large|small|medium)\b/i.test(before) ||
+          container.test(after.slice(unit.length + closing[0].length))) continue;
+        return unchanged;
+      }
     } else if (/(?:\bplus|\band|\bor|\bdivided into|\+)\s*$/i.test(before)) {
       if (!unit) return unchanged;
-    } else if (!unit && /^\s*(?:pieces?|slices?|parts?|chunks?)\b/i.test(after) && /\b(?:cut|diced|sliced|divided)\b/i.test(before)) {
-      continue;
     } else {
       return unchanged;
     }

@@ -9,10 +9,13 @@ test('adjust the amount and equivalent weights, not preparation, pan sizes or pa
   assert.equal(scaledIngredient('1-1/2 cups flour', 2), '3 cups flour');
   assert.equal(scaledIngredient('1 (14.5 oz) can diced tomatoes', 2), '2 (14.5 oz) can diced tomatoes');
   assert.equal(scaledIngredient('2 jars (8 oz) salsa', 2), '4 jars (8 oz) salsa');
-  for (const description of ['(8 oz) block cream cheese', '(28 oz) large can tomatoes', '(8-inch) tortillas', 'cup 2% milk', 'lb 80/20 ground beef']) {
+  for (const description of ['block (8 oz) cream cheese', 'large (8 oz) block cream cheese', 'lb dough, divided into 4 pieces', 'onion, cut into 8 wedges', 'lb beef, cut into 1 inch cubes', 'lb 93/7 ground beef', '(8 oz) block cream cheese', '(28 oz) large can tomatoes', '(8-inch) tortillas', 'cup 2% milk', 'lb 80/20 ground beef']) {
     assert.equal(scaledIngredient(`1 ${description}`, 2), `2 ${description}`);
   }
   assert.equal(scaledIngredient('1-½ cups flour', 2), '3 cups flour');
+  assert.equal(scaledIngredient('1 scoop of whey protein (30g)', 2), '2 scoop of whey protein (60g)');
+  assert.equal(scaledIngredient('3/4 cup of cottage cheese (170g)', 2), '1 1/2 cup of cottage cheese (340g)');
+  assert.equal(scaledIngredient('2 apples (300g)', 2), '2 apples (300g) (not adjusted)');
   assert.equal(scaledIngredient('1 cup sugar, divided into 3/4 cup and 1/4 cup', 2), '2 cup sugar, divided into 1 1/2 cup and 1/2 cup');
   assert.equal(scaledIngredient('1 cup diced onion or 2 tbsp powder', 2), '2 cup diced onion or 4 tbsp powder');
   assert.equal(scaledIngredient('1–2 cloves', 2), '2–4 cloves');

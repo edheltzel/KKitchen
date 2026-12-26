@@ -185,3 +185,16 @@ test('retrying a failed tick preserves a different item checked elsewhere', () =
   controller.retry();
   assert.deepEqual(checked(), ['garlic', 'onion']);
 });
+
+test('undoing a blocked reset cancels the queued clear before retry', () => {
+  const storage = fakeStorage();
+  const { controller, checked, slot } = make({ storage });
+  controller.toggle('garlic');
+  storage.fail = true;
+  controller.reset();
+  slot.press();
+  storage.fail = false;
+  createTicksStore({ storage }).set('example-1', 'onion', true);
+  controller.retry();
+  assert.deepEqual(checked(), ['garlic', 'onion']);
+});
