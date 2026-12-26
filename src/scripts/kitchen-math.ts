@@ -1,5 +1,5 @@
 const fractions: Record<string, number> = { '¼': 1/4, '½': 1/2, '¾': 3/4, '⅓': 1/3, '⅔': 2/3, '⅛': 1/8, '⅜': 3/8, '⅝': 5/8, '⅞': 7/8 };
-const amount = /(?:\d+\s*)?[¼½¾⅓⅔⅛⅜⅝⅞]|(?:\d+(?:\s+|-))?\d+\/\d+|\d*\.\d+|\d+/;
+const amount = /(?:\d+(?:\s*|-))?[¼½¾⅓⅔⅛⅜⅝⅞]|(?:\d+(?:\s+|-))?\d+\/\d+|\d*\.\d+|\d+/;
 const range = `(${amount.source})(?:(\\s*(?:[-–]|to)\\s*)(${amount.source}))?`;
 const quantities = new RegExp(range, 'gi');
 const measure = /^\s*(?:g|kg|mg|ml|l|fl\s*oz|oz|lbs?|grams?|kilograms?|ounces?|pounds?|cups?|tbsps?|tsps?|tablespoons?|teaspoons?|pints?|quarts?|liters?|litres?)\b/i;
@@ -8,7 +8,7 @@ const container = /\b(?:cans?|tins?|jars?|packages?|pkgs?|packets?|packs?|bags?|
 function quantityValue(text: string) {
   const glyph = fractions[text.at(-1)!];
   let value = Number(text);
-  if (glyph) value = Number(text.slice(0, -1)) + glyph;
+  if (glyph) value = Number(text.slice(0, -1).replace(/-$/, '')) + glyph;
   else if (text.includes('/')) {
     const [denominator, numerator, whole = 0] = text.split(/[\s/-]+/).reverse().map(Number);
     value = whole + numerator / denominator;
@@ -41,14 +41,16 @@ export function scaledIngredient(line: string, ratio: number): string {
     if (!end) {
       if (/^-inch\b/i.test(after)) return line;
       if (before.trim() || (!unit && /^\S/.test(after))) return unchanged;
+    } else if (/^(?:\s*%|-inch\b)/i.test(after) || /^\d{2}\/\d{2}$/.test(original)) {
+      continue;
     } else if (/\(\s*$/.test(before)) {
       if (!unit) return unchanged;
       const closing = after.slice(unit.length).match(/^\s*\)\s*/);
       if (!closing) return unchanged;
-      if (container.test(before) || after.slice(unit.length + closing[0].length).search(container) === 0) continue;
-    } else if (/(?:\bplus|\band|\+)\s*$/i.test(before)) {
+      if (/^\s*\(\s*$/.test(before) || container.test(before) || after.slice(unit.length + closing[0].length).search(container) === 0) continue;
+    } else if (/(?:\bplus|\band|\bor|\bdivided into|\+)\s*$/i.test(before)) {
       if (!unit) return unchanged;
-    } else if (/\b(?:cut|diced|sliced|divided)\b/i.test(before) || /^-inch\b/i.test(after)) {
+    } else if (!unit && /^\s*(?:pieces?|slices?|parts?|chunks?)\b/i.test(after) && /\b(?:cut|diced|sliced|divided)\b/i.test(before)) {
       continue;
     } else {
       return unchanged;

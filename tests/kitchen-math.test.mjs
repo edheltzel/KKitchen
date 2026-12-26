@@ -9,6 +9,12 @@ test('adjust the amount and equivalent weights, not preparation, pan sizes or pa
   assert.equal(scaledIngredient('1-1/2 cups flour', 2), '3 cups flour');
   assert.equal(scaledIngredient('1 (14.5 oz) can diced tomatoes', 2), '2 (14.5 oz) can diced tomatoes');
   assert.equal(scaledIngredient('2 jars (8 oz) salsa', 2), '4 jars (8 oz) salsa');
+  for (const description of ['(8 oz) block cream cheese', '(28 oz) large can tomatoes', '(8-inch) tortillas', 'cup 2% milk', 'lb 80/20 ground beef']) {
+    assert.equal(scaledIngredient(`1 ${description}`, 2), `2 ${description}`);
+  }
+  assert.equal(scaledIngredient('1-½ cups flour', 2), '3 cups flour');
+  assert.equal(scaledIngredient('1 cup sugar, divided into 3/4 cup and 1/4 cup', 2), '2 cup sugar, divided into 1 1/2 cup and 1/2 cup');
+  assert.equal(scaledIngredient('1 cup diced onion or 2 tbsp powder', 2), '2 cup diced onion or 4 tbsp powder');
   assert.equal(scaledIngredient('1–2 cloves', 2), '2–4 cloves');
   assert.equal(scaledIngredient('1/8 tsp of salt (1/2g)', 0.5), '1/16 tsp of salt (1/4g)');
   assert.equal(scaledIngredient('9-inch pan', 2), '9-inch pan');
@@ -31,5 +37,6 @@ test('give the cook both ends of a time range without suggesting temperatures or
   assert.deepEqual(stepTimers('Heat for 20 to 25 minutes, then rest 30 seconds.'), [1200, 1500, 30]);
   assert.deepEqual(stepTimers('Cook 6-8 hours.'), [21600, 28800]);
   assert.deepEqual(stepTimers('Simmer for 1-1/2 hours.'), [5400]);
+  assert.deepEqual(stepTimers('Simmer for 1-½ hours.'), [5400]);
   assert.deepEqual(stepTimers('Add 4 tablespoons salt.'), []);
 });

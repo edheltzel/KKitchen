@@ -75,6 +75,8 @@ export function createTicksController({ store, recipeId, itemIds, slot }: TicksC
       if (checked.size === 0) return false;
       const before = [...checked];
       checked = new Set();
+      const previous = new Map(pending);
+      const alreadyReset = resetPending;
       if (!unavailable) attempt(() => void store.clear(recipeId));
       if (unavailable) {
         resetPending = true;
@@ -85,6 +87,10 @@ export function createTicksController({ store, recipeId, itemIds, slot }: TicksC
         text,
         run: () => {
           before.forEach((id) => checked.add(id));
+          if (resetPending && !alreadyReset) {
+            resetPending = false;
+            for (const [id, on] of previous) if (!pending.has(id)) pending.set(id, on);
+          }
           if (!unavailable) attempt(() => store.add(recipeId, before));
           if (unavailable) before.forEach(id => pending.set(id, true));
           changed();

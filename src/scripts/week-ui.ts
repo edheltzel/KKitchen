@@ -54,6 +54,7 @@ export function mountWeek(days: WeekDay[], ids: ReadonlySet<string>) {
     banner.hidden = pending !== 'saving' && !unavailable && !conflict;
     retry.hidden = !!pending;
     if (pending === 'saving') message.textContent = 'Saving dinner…';
+    else if (pending === 'loading') message.textContent = 'Loading dinners…';
     else if (unavailable) message.textContent = 'Week plan unavailable. Tap Retry to try again.';
     else if (conflict) {
       const date = days.find(({ key }) => key === conflict)!;
