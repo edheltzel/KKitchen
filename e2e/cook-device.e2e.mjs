@@ -20,7 +20,7 @@ const tap = async (x, y) => {
   await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', buttons: 0, clickCount: 1 });
   await sleep(200);
 };
-const BANNER = "Couldn't keep the screen on. Set Auto-Lock to Never in Settings.";
+const BANNER = 'Your screen may sleep. Reopen this tab to pick up where you left off.';
 try {
   // --- denied: the dashed chip, the dark banner, Got it for the session -----------------------------------------------------
   await goto('/cook/example-1/');

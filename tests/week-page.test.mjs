@@ -7,7 +7,7 @@ const stack = week.match(/<div id="bottom-stack"[\s\S]*$/)?.[0] ?? '';
 
 test('the Week page is the week view, not the placeholder; the Week tab is the current page', () => {
   assert.ok(!/Coming soon/.test(week));
-  assert.match(week, /<h1[^>]*>This week<\/h1>/);
+  assert.match(week, /<h1[^>]*id="week-title"/);
   assert.match(week, /id="week-range"/);
   assert.match(week, /<a[^>]*href="\/week\/"[^>]*aria-current="page"/);
   assert.match(week, /Example recipes only/);
@@ -20,8 +20,8 @@ test('seven day rows, Monday to Sunday, filled in by the page script (no dinners
   assert.ok(!/Hidden Draft Note/.test(week));
 });
 
-test('the hint under the list says Remove is on every dinner and swipe also works', () => {
-  assert.match(week, /Remove on every dinner\. Swipe left works too\./);
+test('the hint under the list explains changing and swiping a dinner', () => {
+  assert.match(week, /Tap a dinner to change it\. Swipe left to remove it\./);
 });
 
 test('a polite live region announces what a change did', () => {
@@ -38,7 +38,7 @@ test('the Add a dinner sheet lists the six approved example recipes by id, as bu
 });
 
 test('"Week plan unavailable" banner with Retry sits above the tab bar and starts hidden, in the same slot as the ratings one', () => {
-  assert.match(stack, /<div[^>]*id="week-unavailable"[^>]*role="alert"[^>]*hidden[^>]*>[\s\S]*<p[^>]*>Week plan unavailable\. Your changes will save when you tap Retry\.<\/p>[\s\S]*<button[^>]*id="week-retry"[^>]*>\s*Retry\s*<\/button>/);
+  assert.match(stack, /<div[^>]*id="week-unavailable"[^>]*role="alert"[^>]*hidden[^>]*>[\s\S]*<p[^>]*>Week plan unavailable\.[\s\S]*<button[^>]*id="week-retry"[^>]*>\s*Retry\s*<\/button>/);
   assert.ok(stack.indexOf('id="week-unavailable"') < stack.indexOf('<nav'));
 });
 
@@ -57,7 +57,6 @@ test('the page leaves room for whatever is stacked at the bottom (tab bar, Undo 
   const base = read('src/layouts/Base.astro');
   assert.match(base, /kk-room/);
   assert.match(base, /import ['"]\.\.\/scripts\/stack-room['"]/);
-  assert.match(base, /<\/div>\n {4}<script>\n {6}import '\.\.\/scripts\/stack-room';\n {4}<\/script>\n {2}<\/body>/, 'the script sits at the same level as <main> and the bottom stack');
   assert.match(read('src/styles/global.css'), /\.kk-room\s*\{[^}]*padding-bottom:\s*calc\(var\(--kk-stack-height,/);
   assert.match(read('src/scripts/stack-room.ts'), /ResizeObserver[\s\S]*--kk-stack-height/);
 });

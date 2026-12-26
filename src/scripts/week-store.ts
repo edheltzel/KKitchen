@@ -1,13 +1,7 @@
-// The week plan store interface, and the LOCAL STAND-IN behind it (same idea as ratings-store.ts).
-//
-// The future real store (a Cloudflare Worker + D1 shared by both phones) is NOT built or called here. It
-// will implement the same WeekPlanStore shape: load() and set(day, recipeId | null). The server will also
-// check what this stand-in checks: valid days, valid recipe ids only, and one dinner per day (one entry
-// per day). Every set() re-reads the saved plan, merges that one day (last writer wins by timestamp) and
-// writes back; a removal is kept as an empty entry with a time, so it beats older data on another phone.
+// The same dinner operations back the shared calendar and local fixture pages.
 
 import { isValidId } from './ratings.ts';
-import { isValidDay, mergePlans, sanitizePlan, type Plan } from './week-plan.ts';
+import { dinnerOn, isValidDay, mergePlans, sanitizePlan, type Plan } from './week-plan.ts';
 import type { StorageLike } from './phone-storage.ts';
 
 export const WEEK_KEY = 'kk:week';
@@ -15,8 +9,17 @@ export const WEEK_KEY = 'kk:week';
 export interface WeekPlanStore {
   /** The current merged plan. Rejects with WeekPlanUnavailableError when the store cannot be read. */
   load(): Promise<Plan>;
-  /** Plan one dinner for one day, or clear the day with null. Resolves with the merged plan. */
-  set(day: string, recipeId: string | null): Promise<Plan>;
+  /** Only replace the dinner shown when the person made the change. */
+  set(day: string, recipeId: string | null, before: Plan): Promise<Plan>;
+}
+
+export class WeekConflict extends Error {
+  readonly current: Plan;
+
+  constructor(current: Plan) {
+    super('Dinner changed');
+    this.current = current;
+  }
 }
 
 export class WeekPlanUnavailableError extends Error {
@@ -39,8 +42,6 @@ interface LocalWeekStoreOptions {
 
 export function createLocalWeekStore(options: LocalWeekStoreOptions): WeekPlanStore {
   const { storage, key = WEEK_KEY, now = Date.now, failures = {}, knownRecipeIds } = options;
-  // The last timestamp this phone used for each day, so quick changes always move forward.
-  const lastAt = new Map<string, number>();
 
   const read = (): Plan => {
     let raw: string | null;
@@ -64,20 +65,21 @@ export function createLocalWeekStore(options: LocalWeekStoreOptions): WeekPlanSt
       if (failures.load) throw new WeekPlanUnavailableError();
       return read();
     },
-    async set(day, recipeId) {
+    async set(day, recipeId, before) {
       if (!isValidDay(day)) throw new TypeError(`bad day: ${String(day)}`);
       if (recipeId !== null && !isValidId(recipeId)) throw new TypeError(`bad recipe id: ${String(recipeId)}`);
       if (recipeId !== null && knownRecipeIds && !knownRecipeIds.has(recipeId)) throw new TypeError(`unknown recipe id: ${recipeId}`);
       if (failures.save) throw new WeekPlanUnavailableError();
 
-      const at = Math.max(Math.floor(now()), (lastAt.get(day) ?? 0) + 1);
-      const merged = mergePlans(read(), { [day]: { recipeId, at } });
+      const current = read();
+      if (before && dinnerOn(current, day) !== dinnerOn(before, day)) throw new WeekConflict(current);
+      const at = Math.max(Math.floor(now()), (current[day]?.at ?? 0) + 1);
+      const merged = mergePlans(current, { [day]: { recipeId, at } });
       try {
         storage.setItem(key, JSON.stringify({ v: 1, entries: merged }));
       } catch {
         throw new WeekPlanUnavailableError();
       }
-      lastAt.set(day, at);
       return merged;
     },
   };

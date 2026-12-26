@@ -11,12 +11,14 @@ for (const [name, value] of Object.entries(liveRecipeHeaders)) Astro.response.he
 ---
 
 <Base title="Week · Kris's Kitchen" active="week">
-  <header class="flex items-center justify-between gap-3">
-    <div>
-      <h1 class="text-3xl font-extrabold tracking-tight">This week</h1>
-      <p id="week-range" class="mt-1 text-[13px] font-semibold tabular-nums text-kk-muted"></p>
-    </div>
-    <a id="week-prev" class="btn btn-ghost -mr-3 rounded-full px-3 text-[13px] text-kk-accent">Earlier</a>
+  <header>
+    <h1 id="week-title" class="text-3xl font-extrabold tracking-tight">Week</h1>
+    <p id="week-range" class="mt-1 text-[15px] font-semibold tabular-nums text-kk-muted"></p>
+    <nav aria-label="Week navigation" class="mt-2 flex items-center justify-between">
+      <a id="week-prev" aria-label="Previous week" class="btn btn-ghost min-h-11 rounded-full px-3 text-kk-accent">Previous</a>
+      <a id="week-today" href="/week/" class="btn min-h-11 rounded-full px-5">Today</a>
+      <a id="week-next" aria-label="Next week" class="btn btn-ghost min-h-11 rounded-full px-3 text-kk-accent">Next</a>
+    </nav>
   </header>
   {isFixture && <p class="mt-1 text-[13px] text-kk-muted">Example recipes only: placeholder content, not real recipes.</p>}
   <ul id="week-list" class="kk-week mt-3">
@@ -27,11 +29,15 @@ for (const [name, value] of Object.entries(liveRecipeHeaders)) Astro.response.he
       </li>
     ))}
   </ul>
-  <p class="mt-4 text-center text-[13px] text-kk-muted">Remove on every dinner. Swipe left works too.</p>
+  <p class="mt-4 text-center text-[13px] text-kk-muted">Tap a dinner to change it. Swipe left to remove it.</p>
   <p id="week-live" class="sr-only" aria-live="polite"></p>
   <dialog id="add-sheet" class="modal modal-bottom" aria-labelledby="add-title">
     <div class="modal-box mx-auto max-w-md rounded-t-3xl bg-base-100 p-0">
       <h2 id="add-title" class="px-5 pt-4 text-xl font-extrabold">Add a dinner</h2>
+      <div class="mt-3 px-5">
+        <input type="search" id="dinner-search" aria-label="Search recipes" placeholder="Search recipes" class="input min-h-11 w-full text-base" autocomplete="off" />
+        <p id="dinner-empty" class="mt-3 text-kk-muted" role="status" hidden>No matching recipes.</p>
+      </div>
       <ul class="mt-2 px-3">
         {recipes.map((recipe) => (
           <li>
@@ -55,7 +61,7 @@ for (const [name, value] of Object.entries(liveRecipeHeaders)) Astro.response.he
   </dialog>
   <div slot="above" class="px-4">
     <div id="week-unavailable" role="alert" hidden class="kk-notice mb-2 flex items-center justify-between gap-3 rounded-2xl px-4 py-2">
-      <p class="text-[15px] font-bold">Week plan unavailable. Your changes will save when you tap Retry.</p>
+      <p class="text-[15px] font-bold">Week plan unavailable. Tap Retry to try again.</p>
       <button type="button" id="week-retry" class="btn btn-primary min-h-11 rounded-full px-5">Retry</button>
     </div>
   </div>

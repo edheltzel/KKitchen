@@ -43,7 +43,7 @@ try {
 
   // --- content ------------------------------------------------------------------------------------------------------
   await goto('/recipe/example-1/');
-  check('title, meta line and tag', (await text('h1')) === 'Example recipe: Weeknight Pasta' && (await ev("document.querySelector('header p.font-mono').textContent")) === 'Prep 10 min · Cook 15 min · Serves 4' && (await text('ul[aria-label="Tags"]')) === 'Meatless');
+  check('title, meta line and tag', (await text('h1')) === 'Example recipe: Weeknight Pasta' && (await text('#recipe header h1 + p')) === 'Prep 10 min · Cook 15 min · Serves 4' && (await text('ul[aria-label="Tags"]')) === 'Meatless');
   check('ingredient groups and numbered steps', (await ev("[...document.querySelectorAll('h3')].map((e) => e.textContent).join('|')")) === 'Pasta|Sauce' && (await ev("document.querySelectorAll('#steps li').length")) === 4);
   check('original recipe link: new tab, noopener noreferrer', await ev("(() => { const a = document.querySelector('a.kk-source'); return a.target === '_blank' && a.rel === 'noopener noreferrer' && a.href === 'https://example.com/example-pasta'; })()"));
   check('every tick row and the reset button are at least 44px tall', await ev("[...document.querySelectorAll('.kk-tick')].every((l) => l.getBoundingClientRect().height >= 44) && document.querySelector('#reset-ticks').getBoundingClientRect().height >= 44"));

@@ -7,6 +7,8 @@ import { isValidId } from './ratings.ts';
 interface DayEntry {
   recipeId: string | null;
   at: number;
+  /** Multiple dishes from the old shared planner. Keep the full list read-only. */
+  legacy?: readonly string[];
 }
 /** Keyed by day, "YYYY-MM-DD". */
 export type Plan = Record<string, DayEntry>;
@@ -25,14 +27,16 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 
 const pad = (n: number): string => String(n).padStart(2, '0');
 
-/** Monday to Sunday of the week that holds `today`, or of the next week when every day of this one is already past. */
-export function weekDays(today: Date): WeekDay[] {
+export const dateKey = (date: Date): string =>
+  `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+
+/** Monday through Sunday on the phone's calendar, including today even on Sunday. */
+export function weekDays(today: Date, offset = 0): WeekDay[] {
   const sinceMonday = (today.getDay() + 6) % 7;
-  const start = today.getDay() === 0 ? 7 : 0;
   return SHORT.map((short, i) => {
-    const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - sinceMonday + start + i);
+    const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - sinceMonday + offset * 7 + i, 12);
     return {
-      key: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
+      key: dateKey(d),
       short,
       long: LONG[i],
       month: MONTHS[d.getMonth()],
@@ -44,7 +48,9 @@ export function weekDays(today: Date): WeekDay[] {
 export function weekRange(days: WeekDay[]): string {
   const first = days[0];
   const last = days[days.length - 1];
-  return `${first.month} ${first.date} – ${last.month} ${last.date}`;
+  const startYear = first.key.slice(0, 4);
+  const endYear = last.key.slice(0, 4);
+  return `${first.month} ${first.date}${startYear === endYear ? '' : `, ${startYear}`} – ${last.month} ${last.date}, ${endYear}`;
 }
 
 export function isValidDay(key: unknown): key is string {
@@ -57,11 +63,6 @@ export function isValidDay(key: unknown): key is string {
 const has = (obj: object, key: string): boolean => Object.prototype.hasOwnProperty.call(obj, key);
 
 export const dinnerOn = (plan: Plan, day: string): string | null => (has(plan, day) ? plan[day].recipeId : null);
-
-/** The day this week that already has the recipe, or null. */
-export function dayOfRecipe(plan: Plan, days: readonly string[], recipeId: string): string | null {
-  return days.find((day) => dinnerOn(plan, day) === recipeId) ?? null;
-}
 
 // Newer time wins. On a tie a removal wins (a dinner never comes back by accident), then the larger id, so
 // merging in either order gives the same result.
@@ -100,37 +101,8 @@ export function sanitizePlan(raw: unknown): Plan {
 
 export type PlanNote =
   | { kind: 'planned'; day: string }
-  | { kind: 'replaced'; day: string; replaced: string }
-  | { kind: 'moved'; day: string; from: string; replaced?: string };
+  | { kind: 'replaced'; day: string; replaced: string };
 
-export interface PlanChange {
-  writes: { day: string; recipeId: string | null }[];
-  note: PlanNote | null;
-}
-
-/** What planning `recipeId` on `day` writes: a plain plan, a replace, or a move (the old day is cleared). */
-export function planChange(plan: Plan, days: readonly string[], day: string, recipeId: string): PlanChange {
-  if (!days.includes(day)) throw new RangeError(`That day is not in this week: ${day}`);
-  if (!isValidId(recipeId)) throw new TypeError('Not a valid recipe id');
-  const here = dinnerOn(plan, day);
-  if (here === recipeId) return { writes: [], note: null };
-  const from = dayOfRecipe(plan, days, recipeId);
-  const writes: PlanChange['writes'] = [{ day, recipeId }];
-  if (from !== null) {
-    writes.push({ day: from, recipeId: null });
-    return { writes, note: here === null ? { kind: 'moved', day, from } : { kind: 'moved', day, from, replaced: here } };
-  }
-  return { writes, note: here === null ? { kind: 'planned', day } : { kind: 'replaced', day, replaced: here } };
-}
-
-/** The visible words for what a change did. A plain plan needs none. */
-export function noteText(
-  note: PlanNote | null,
-  dayLong: (day: string) => string,
-  recipeName: (recipeId: string) => string,
-): string | null {
-  if (!note || note.kind === 'planned') return null;
-  if (note.kind === 'replaced') return `Replaced ${recipeName(note.replaced)}`;
-  const moved = `Moved from ${dayLong(note.from)}`;
-  return note.replaced ? `${moved}. Replaced ${recipeName(note.replaced)}.` : moved;
+export function noteText(note: PlanNote | null, recipeName: (recipeId: string) => string): string | null {
+  return note?.kind === 'replaced' ? `Replaced ${recipeName(note.replaced)}` : null;
 }

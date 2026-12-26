@@ -48,7 +48,7 @@ for (const chip of trayChips) {
 
 const list = (value: string | undefined) => (value ?? '').split('|').filter(Boolean);
 const cards = [...document.querySelectorAll<HTMLElement>('#recipe-grid article')].map((el) => {
-  const data: Searchable = {
+  const data = {
     id: el.dataset.id ?? '',
     name: el.dataset.name ?? '',
     ingredients: list(el.dataset.ingredients),
@@ -56,12 +56,31 @@ const cards = [...document.querySelectorAll<HTMLElement>('#recipe-grid article')
     minutes: Number(el.dataset.minutes),
     diet: list(el.dataset.diet),
     sourceStated: el.hasAttribute('data-source-stated'),
-  };
+  } satisfies Searchable;
   return { el, data };
 });
 
 const slot = mountUndoSlot({ bar: $('#undo-bar'), stack: $('#bottom-stack'), text: $('#undo-text'), button: $('#undo-button') });
 let ratingsController: ReturnType<typeof mountRatings>['controller'] | undefined;
+const tonight = $<HTMLAnchorElement>('#tonight-card');
+document.addEventListener('kk:tonight', (event) => {
+  const recipe = cards.find(({ data }) => data.id === (event as CustomEvent<string | null>).detail);
+  tonight.hidden = !recipe;
+  if (recipe) {
+    tonight.href = recipe.el.querySelector<HTMLAnchorElement>('.kk-card-link')!.href;
+    tonight.querySelector('strong')!.textContent = recipe.data.name;
+  }
+});
+
+const search = $('#search-form');
+const desktop = matchMedia('(min-width: 1024px)');
+function placeSearch() {
+  if (desktop.matches) $('#desktop-search').append(search);
+  else $('#bottom-stack').insertBefore(search, $('#undo-bar'));
+}
+desktop.addEventListener('change', placeSearch);
+if (desktop.matches) placeSearch();
+
 mountPlanSheet({ cards: cards.map((c) => c.el), names: new Map(cards.map((c) => [c.el.dataset.id!, c.el.dataset.name!])), slot });
 
 let state: BrowseState = parseState(location.search, options);
@@ -76,12 +95,59 @@ const remember = () => {
 };
 const restoreScroll = () => scrollTo(0, session.readScroll(here()));
 
+const order = $<HTMLSelectElement>('#recipe-order');
+const sortStatus = $('#sort-status');
+const storage = pageSession();
+let recent: Map<string, number> | undefined;
+function sortCards() {
+  const ratings = ratingsController?.view().ratings;
+  const rank = ({ data }: typeof cards[number]) => {
+    if (order.value === 'recent') return recent?.get(data.id) ?? Infinity;
+    if (order.value === 'time') return data.minutes || Infinity;
+    if (order.value === 'loved') {
+      const votes = ratings?.[data.id];
+      return -Number(votes?.ed?.value === 'loved') - Number(votes?.kristina?.value === 'loved');
+    }
+    return 0;
+  };
+  const sorted = [...cards].sort((a, b) => order.value === 'name'
+    ? a.data.name.localeCompare(b.data.name) : rank(a) - rank(b));
+  const grid = $('#recipe-grid');
+  sorted.forEach(({ el }, i) => {
+    if (grid.children[i] !== el) grid.insertBefore(el, grid.children[i]);
+  });
+}
+async function changeOrder() {
+  sortStatus.textContent = '';
+  if (order.value === 'recent' && !recent) {
+    sortStatus.textContent = 'Loading dates…';
+    try {
+      const response = await fetch('/api/recipes?order=recent');
+      if (!response.ok) throw new Error('Dates unavailable');
+      const ids: string[] = await response.json();
+      recent = new Map(ids.map((id, i) => [id, i]));
+      sortStatus.textContent = '';
+    } catch {
+      if (order.value !== 'recent') return;
+      sortStatus.textContent = 'Could not load dates. Select Recently added to retry.';
+      order.value = 'default';
+    }
+  }
+  storage.setItem('kk:sort', order.value);
+  sortCards();
+}
+order.addEventListener('change', changeOrder);
+order.value = storage.getItem('kk:sort') ?? 'default';
+if (order.value !== 'default') void changeOrder();
+
 function render(): void {
   const view = ratingsController?.view();
   const ratingsPaused = !view?.ratings;
   const matches = new Set(filterRecipes(cards.map((c) => c.data), state, view?.ratings));
   for (const card of cards) card.el.hidden = !matches.has(card.data);
   count.textContent = matches.size === 1 ? '1 recipe' : `${matches.size} recipes`;
+  $('#show-results').textContent = `Show ${count.textContent}`;
+  if (order.value === 'loved') sortCards();
   empty.hidden = matches.size > 0;
   if (matches.size === 0) emptyText.textContent = emptyMessage(state);
   if (input.value !== state.q) input.value = state.q;

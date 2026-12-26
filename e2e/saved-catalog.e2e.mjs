@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { buildInto, kitchenWorker } from '../scripts/test-pages.mjs';
@@ -18,8 +18,8 @@ try {
   worker = kitchenWorker(dist);
   const { url } = await worker.listen();
   const { DB } = await worker.getWorker().getEnv();
-  await DB.prepare('CREATE TABLE recipes (id TEXT PRIMARY KEY, name TEXT, created_at TEXT)').run();
-  await DB.prepare('CREATE TABLE ratings (recipe_id TEXT, person TEXT, value TEXT, at TEXT, PRIMARY KEY (recipe_id, person))').run();
+  const schema = readFileSync(new URL('../db/schema.sql', import.meta.url), 'utf8');
+  await DB.batch(schema.split(';').filter((sql) => sql.trim()).map((sql) => DB.prepare(sql)));
 
   const post = async (path, body, status) => {
     const response = await worker.fetch(path, { method: 'POST', redirect: 'manual', body });
@@ -45,10 +45,40 @@ try {
   const exists = (selector) => `!!document.querySelector(${JSON.stringify(selector)})`;
   const compareNames = (label, names) => check(label, names.every((value, i) => value === savedNames[i]), JSON.stringify(names));
 
+  const day = '2026-10-29';
+  const roast = 'slow-cooker-roast';
+  const tonight = (id) => exists(`[data-tab="tonight"][href="${id ? `/recipe/${id}/` : '/week/'}"]`);
+  const shared = async () => (await (await worker.fetch(`/api/week?day=${day}&meal=dinner`)).json()).recipes;
+  const plan = `article[data-id="${chicken}"] [data-role="plan"]`;
+  await goto('/', exists(`${plan}:enabled`));
+  await click(plan);
+  await click(`#plan-sheet [data-day="${day}"]`);
+  assert.ok(await waitFor(tonight(chicken)), 'Tonight reflects Plan before leaving the page');
+  assert.deepEqual(await shared(), [chicken]);
+  assert.equal(await ev(`localStorage.getItem('kk:week-plan')`), null);
+  await goto('/week/', exists(name(3)));
+  await click('[data-today] [data-role="change"]');
+  await click(option(roast));
+  assert.ok(await waitFor(tonight(roast)), 'Replacing tonight changes the dock');
+  assert.deepEqual(await shared(), [roast]);
+  await click('#undo-button');
+  assert.ok(await waitFor(tonight(chicken)), 'Undo restores the shared dinner');
+  assert.deepEqual(await shared(), [chicken]);
+  await post('/api/week', JSON.stringify({ day, meal: 'dinner', recipes: [roast], seen: [chicken] }), 200);
+  await click('[data-today] [data-role="remove"]');
+  check('An edit from another phone survives a stale Remove', await waitFor(`${tonight(roast)} && !document.querySelector('#week-unavailable').hidden && document.querySelector('#undo-bar').hidden`));
+  assert.deepEqual(await shared(), [roast]);
+  await click('#week-retry');
+  await waitFor(exists('[data-today] [data-role="remove"]:enabled'));
+  await click('[data-today] [data-role="remove"]');
+  assert.ok(await waitFor(tonight(null)), 'Clearing dinner restores the empty Tonight link');
+  assert.deepEqual(await shared(), []);
+
   // A rename must keep the existing favorite and dinner, not ask either person to add them again.
   await goto('/week/', exists(add(0)));
   await click(add(0));
   await click(option(chicken));
+  assert.ok(await waitFor(exists(name(0))));
   assert.equal(await text(name(0)), 'Fried Chicken');
   check('the dinner photo leaves dragging to the swipe action',
     await ev(`document.querySelector('[data-slot="0"] .kk-week-tile img')?.draggable === false`));
@@ -94,6 +124,7 @@ try {
   compareNames('The open dinner picker shows both saved names', await Promise.all([chicken, salad].map((id) => text(`${option(id)} [data-role="name"]`))));
   if (await ev(exists(option(salad)))) {
     await click(option(salad));
+    assert.ok(await waitFor(exists(name(1))));
     await goto('/week/?week=2026-10-29', exists(name(0)));
     check('A saved-only dinner picked on Tuesday still appears after reopening Week', (await text(name(1))) === savedNames[1], await text(name(1)));
   } else {
@@ -102,26 +133,35 @@ try {
 
   await goto('/recipe/new/', exists('[data-recipe-rows] [data-drag]'));
 
+  check('Add opens with just the quick link visible', await ev(`document.querySelector('#quick-source').checkVisibility() && !document.querySelector('#recipe-source').checkVisibility()`));
   await ev(`document.querySelector('#quick-link input[name="source"]').value = 'http://example.org/pasta'`);
-  await click('#quick-link button');
+  await click('#quick-link button[type=submit]');
   assert.ok(await waitFor('location.pathname.startsWith("/recipe/saved/") && document.querySelector("#recipe")'));
   check('A URL alone opens a published recipe with no empty cooking controls',
     await ev(`!!document.querySelector('#recipe header a[href="http://example.org/pasta"]') && !document.querySelector('#start-cooking') && !document.querySelector('#steps').getClientRects().length`));
+  check('Link save is confirmed on the destination', await waitFor(`document.body.innerText.includes('Link saved.')`));
   const linkId = await ev('document.querySelector("#recipe").dataset.id');
   await goto('/', exists(favorite(linkId)));
   check('A link without a public preview appears in Recipes without an invented time',
     await ev(`!document.querySelector('article[data-id="${linkId}"]').innerText.includes('0 min')`));
   await goto('/recipe/new/', exists('[data-recipe-rows] [data-drag]'));
   check('The new recipe form has no id field and a close button', !(await ev(exists('input[name="id"]'))) && (await ev(exists('a[aria-label="Close editor"]'))));
+  await click('#write summary');
+  check('Writing a recipe hides the competing URL field', await ev(`!document.querySelector('#quick-source').checkVisibility() && document.querySelector('#recipe-source').checkVisibility()`));
+  await ev(`(() => {
+    const form = document.querySelector('#write-recipe');
+    form.querySelector('[name=name]').value = 'Café Crème Toast';
+    form.querySelector('[name=ingredients]').value = 'bread';
+    form.dispatchEvent(new Event('input'));
+  })()`);
+  await click('#write-recipe button[type=submit]');
+  check('A missing method focuses the first step without losing ingredients',
+    await waitFor(`document.activeElement?.name === 'step:' && document.querySelector('#write-recipe [role=alert]').innerText.includes('at least one step') && document.querySelector('[name=ingredients]').value === 'bread'`));
+  await send('Page.reload');
+  assert.ok(await waitFor(`document.querySelector('#write[open] [data-recovery]')?.innerText.includes('restored') && document.querySelector('[name=ingredients]').value === 'bread'`), 'a reload restores the unfinished recipe');
 
   await ev(`(() => {
-
-    const form = document.querySelector('form.kk-form[action="/api/recipes"]');
-
-    form.querySelector('input[name="name"]').value = 'Café Crème Toast';
-
-    form.querySelector('textarea[name="ingredients"]').value = 'bread';
-
+    const form = document.querySelector('#write-recipe');
     const addStep = [...form.querySelectorAll('[data-recipe-rows] button')].find((b) => /add/i.test(b.textContent));
 
     addStep.click();
@@ -156,9 +196,36 @@ try {
 
   await waitFor('location.pathname.startsWith("/recipe/saved/cafe-creme-toast")');
 
+  check('Recipe save is confirmed on the destination', await waitFor(`document.body.innerText.includes('Recipe saved.')`));
   const savedPage = await (await worker.fetch('/recipe/saved/cafe-creme-toast/')).text();
 
   check('Saving makes the id from the name and keeps the dragged step order', savedPage.includes('Café Crème Toast') && savedPage.indexOf('C third') > 0 && savedPage.indexOf('C third') < savedPage.indexOf('A first'), String(savedPage.length));
+  await goto('/recipe/new/', exists('#write summary'));
+  await click('#write summary');
+  check('The saved work no longer appears as an unfinished recipe', await ev(`!document.querySelector('#write [name=name]').value && !document.querySelector('#write [name=ingredients]').value`));
+  await ev(`document.querySelector('#write [name=name]').value = 'Toast notes'`);
+  await send('Network.enable');
+  await send('Network.setBlockedURLs', { urls: ['*/api/recipes'] });
+  await click('#write button[name=draft]');
+  check('A failed draft save offers retry with the name intact', await waitFor(`document.querySelector('#write [data-retry]').checkVisibility() && document.querySelector('#write [name=name]').value === 'Toast notes'`));
+  await send('Network.setBlockedURLs', { urls: [] });
+  await click('#write [data-retry]');
+  const draftLink = '#drafts[open] a[href="/recipe/edit/toast-notes/"]';
+  check('Retry saves a draft without ingredients or steps and opens the draft list', await waitFor(exists(draftLink)));
+  check('Draft save is confirmed beside the reopened list', await waitFor(`document.body.innerText.includes('Draft saved.')`));
+  await click(draftLink);
+  assert.ok(await waitFor(exists('#delete-recipe')));
+  await ev(`(() => {
+    const field = document.querySelector('#edit-recipe [name=name]');
+    field.value = 'Toast with cinnamon';
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+  })()`);
+  await send('Page.reload');
+  check('Unfinished draft edits also survive interruption', await waitFor(`document.querySelector('#edit-recipe [data-recovery]')?.innerText.includes('restored') && document.querySelector('#edit-recipe [name=name]').value === 'Toast with cinnamon'`));
+  await click('#delete-recipe');
+  check('The draft deletion dialog confirms the same action', (await text('#delete-confirm')) === 'Delete draft');
+  await click('#delete-confirm');
+  assert.ok(await waitFor('location.pathname === "/" && document.readyState === "complete"'));
 
 
   const listed = async () => (await (await worker.fetch('/api/recipes')).json()).map((recipe) => recipe.id);

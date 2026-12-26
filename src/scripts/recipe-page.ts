@@ -1,12 +1,13 @@
 // The recipe page: Back link, ratings and Plan (the same controllers as the Recipes grid), and the ingredient ticks.
 import { backAction } from './back-link';
 import { createSession } from './browse-state';
-import { createTicksController } from './ticks-controller';
-import { TICKS_KEY, createTicksStore } from './ticks-store';
+import { checklist } from './checklist';
 import { mountPlanSheet } from './plan-ui';
 import { mountRatings } from './ratings-ui';
 import { mountUndoSlot } from './undo-mount';
-import { pageSession, phoneStorage } from './phone-storage';
+import { pageSession } from './phone-storage';
+import { mountNotebook } from './notebook';
+import { servingSize } from './cooking-tools';
 
 const $ = <T extends HTMLElement>(selector: string): T => document.querySelector<T>(selector)!;
 const article = $('#recipe');
@@ -14,10 +15,13 @@ const recipeId = article.dataset.id!;
 
 const session = createSession(pageSession());
 const back = $<HTMLAnchorElement>('#back');
-back.setAttribute('href', session.recipesHref());
+const from = document.referrer ? new URL(document.referrer) : null;
+const favorites = from?.origin === location.origin && from.pathname === '/favorites/';
+back.setAttribute('href', favorites ? '/favorites/' : session.recipesHref());
+if (favorites) back.querySelector('span')!.textContent = 'Favorites';
 back.addEventListener('click', (event) => {
   if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-  if (backAction({ referrer: document.referrer, origin: location.origin, historyLength: history.length }) === 'history') {
+  if ((favorites && history.length > 1) || backAction({ referrer: document.referrer, origin: location.origin, historyLength: history.length }) === 'history') {
     event.preventDefault();
     history.back();
   }
@@ -30,21 +34,27 @@ mountPlanSheet({ cards: [article], names: new Map(catalog.map((r) => [r.id, r.na
 void ratings.init();
 
 const boxes = [...document.querySelectorAll<HTMLInputElement>('input[data-item]')];
-const local = createTicksStore({ storage: phoneStorage() });
-const share = (itemId: string, checked: boolean) =>
-  void fetch('/api/ticks', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ recipeId, itemId, checked }) });
-const store = {
-  read: (id: string) => local.read(id),
-  set: (id: string, itemId: string, checked: boolean) => { const result = local.set(id, itemId, checked); share(itemId, checked); return result; },
-  clear: (id: string) => { const before = local.read(id); const result = local.clear(id); for (const itemId of before) share(itemId, false); return result; },
-  add: (id: string, itemIds: readonly string[]) => { const result = local.add(id, itemIds); for (const itemId of itemIds) share(itemId, true); return result; },
-};
-const ticks = createTicksController({
-  store,
-  recipeId,
-  itemIds: boxes.map((box) => box.dataset.item!),
-  slot,
-});
+mountNotebook(recipeId);
+servingSize(article, boxes);
+const start = document.querySelector<HTMLAnchorElement>('#start-cooking');
+if (start) {
+  const resume = $<HTMLAnchorElement>('#resume');
+  const key = `kk:step:${document.documentElement.dataset.person}:${recipeId}`;
+  const storage = pageSession();
+  const update = () => {
+    const step = Number(storage.getItem(key));
+    resume.hidden = !(step > 0 && step <= Number(article.dataset.steps));
+    if (resume.hidden) resume.removeAttribute('href');
+    else resume.href = `${start.pathname}#step-${step}`;
+    resume.textContent = resume.hidden ? '' : `Resume step ${step}`;
+    start.firstChild!.textContent = resume.hidden ? 'Start cooking ' : 'Start over ';
+    start.classList.toggle('btn-outline', !resume.hidden);
+  };
+  start.addEventListener('click', () => storage.removeItem(key));
+  update();
+  addEventListener('pageshow', update);
+}
+const ticks = checklist(recipeId, boxes, slot);
 const reset = $<HTMLButtonElement>('#reset-ticks');
 function renderTicks(): void {
   const { checked, unavailable } = ticks.view();
@@ -52,27 +62,9 @@ function renderTicks(): void {
   reset.disabled = checked.size === 0;
   $('#ticks-unavailable').hidden = !unavailable;
 }
-for (const box of boxes) box.addEventListener('change', () => ticks.toggle(box.dataset.item!));
 reset.addEventListener('click', () => ticks.reset());
-$('#ticks-retry').addEventListener('click', () => ticks.retry());
 ticks.subscribe(renderTicks);
-addEventListener('storage', (event) => event.key === TICKS_KEY && ticks.refresh());
-
-// The shared ticks win over the phone copy once they load, so Ed's two devices agree.
-void fetch(`/api/ticks?recipe=${recipeId}`)
-  .then((response) => (response.ok ? response.json() : null))
-  .then((body: { ticks: string[] } | null) => {
-    if (!body) return;
-    const remote = new Set(body.ticks);
-    for (const itemId of local.read(recipeId)) if (!remote.has(itemId)) local.set(recipeId, itemId, false);
-    for (const itemId of body.ticks) local.add(recipeId, [itemId]);
-    ticks.refresh();
-  });
-document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && ticks.refresh());
 addEventListener('pageshow', (event) => {
-  if (event.persisted) {
-    ticks.refresh();
-    void ratings.refresh();
-  }
+  if (event.persisted) void ratings.refresh();
 });
 ticks.init();

@@ -1,0 +1,12 @@
+---
+interface Props { serves: number }
+const { serves } = Astro.props;
+---
+{serves > 0 && (
+  <div class="mt-2 flex flex-wrap items-center gap-2">
+    <label class="flex items-center gap-2 font-bold">Servings
+      <input id="servings" type="number" required min="1" max="1000" value={serves} class="input min-h-11 text-base" />
+    </label>
+    <button type="button" id="original-servings" class="btn btn-ghost rounded-full text-kk-accent">Reset to {serves}</button>
+  </div>
+)}

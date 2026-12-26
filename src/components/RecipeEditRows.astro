@@ -10,18 +10,20 @@ const label = kind === 'ingredient' ? 'Ingredient' : 'Step';
 <div data-recipe-rows data-prefix={prefix} data-label={label}>
   <ol class="grid list-decimal gap-2 pl-6">
     {rows.map((row, index) => (
-      <li>
+      <li class="min-w-0">
         <div class="flex items-start gap-1">
           <button type="button" data-drag tabindex="-1" class="btn btn-ghost btn-square size-11 shrink-0" aria-label={`Drag to reorder ${kind}`} title="Drag to reorder" hidden>
             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><circle cx="5.5" cy="3.5" r="1.25" /><circle cx="10.5" cy="3.5" r="1.25" /><circle cx="5.5" cy="8" r="1.25" /><circle cx="10.5" cy="8" r="1.25" /><circle cx="5.5" cy="12.5" r="1.25" /><circle cx="10.5" cy="12.5" r="1.25" /></svg>
           </button>
           <textarea name={`${prefix}${row.key}`} aria-label={`${label} ${index + 1}`} rows={kind === 'ingredient' ? 2 : 3} class="textarea textarea-bordered min-h-11 min-w-0 flex-1 field-sizing-content">{row.text}</textarea>
+          <div class="grid">
           <button type="button" data-move="up" class="btn btn-ghost btn-square size-11" aria-label={`Move ${kind} up`} hidden disabled={index === 0}>
             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m3 10 5-5 5 5" /></svg>
           </button>
           <button type="button" data-move="down" class="btn btn-ghost btn-square size-11" aria-label={`Move ${kind} down`} hidden disabled={index === rows.length - 1}>
             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m3 6 5 5 5-5" /></svg>
           </button>
+          </div>
         </div>
       </li>
     ))}
@@ -43,6 +45,7 @@ const label = kind === 'ingredient' ? 'Ingredient' : 'Step';
     function announce(row: Element) {
       const rows = Array.from(container.querySelectorAll('li'));
       if (live) live.textContent = `${label} moved to ${rows.indexOf(row as HTMLLIElement) + 1} of ${rows.length}`;
+      container.dispatchEvent(new Event('input', { bubbles: true }));
     }
 
     function updateRows() {
@@ -50,21 +53,22 @@ const label = kind === 'ingredient' ? 'Ingredient' : 'Step';
       rows.forEach((row, index) => {
         row.querySelector('textarea')?.setAttribute('aria-label', `${label} ${index + 1}`);
         const drag = row.querySelector<HTMLButtonElement>('[data-drag]');
-        if (drag) drag.hidden = false;
+        if (drag) drag.hidden = rows.length === 1;
         const up = row.querySelector<HTMLButtonElement>('[data-move="up"]');
         const down = row.querySelector<HTMLButtonElement>('[data-move="down"]');
         if (up) {
-          up.hidden = false;
+          up.hidden = rows.length === 1;
           up.disabled = index === 0;
         }
         if (down) {
-          down.hidden = false;
+          down.hidden = rows.length === 1;
           down.disabled = index === rows.length - 1;
         }
       });
     }
 
     updateRows();
+    container.addEventListener('rowsrestored', updateRows);
 
     add.addEventListener('click', () => {
       const row = first.cloneNode(true);
@@ -73,8 +77,11 @@ const label = kind === 'ingredient' ? 'Ingredient' : 'Step';
       if (!field) return;
       field.name = prefix;
       field.value = '';
+      field.removeAttribute('aria-invalid');
+      field.removeAttribute('aria-describedby');
       list.append(row);
       updateRows();
+      container.dispatchEvent(new Event('input', { bubbles: true }));
       field.focus();
     });
 
@@ -83,7 +90,7 @@ const label = kind === 'ingredient' ? 'Ingredient' : 'Step';
       const row = handle?.closest('li');
       if (!handle || !row) return;
       event.preventDefault();
-            row.dataset.dragging = 'on';
+      row.dataset.dragging = 'on';
       const middle = (item: Element) => {
         const box = item.getBoundingClientRect();
         return box.top + box.height / 2;

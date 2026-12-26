@@ -29,7 +29,7 @@ const steps = recipe.steps.map((step, index) => ({ key: String(index), text: ste
     </a>
   </div>
   <h1 class="mt-1 text-3xl font-extrabold tracking-tight">{draft ? 'Edit draft' : 'Edit recipe'}</h1>
-  <form method="post" action="/api/recipes" enctype="multipart/form-data" class="kk-form mt-4 grid gap-4">
+  <form id="edit-recipe" method="post" action="/api/recipes" enctype="multipart/form-data" autocomplete="off" class="kk-form mt-4 grid gap-4">
     <input type="hidden" name="id" value={recipe.id} />
     <input type="hidden" name="version" value={version} />
     <label class="grid gap-1">
@@ -50,6 +50,11 @@ const steps = recipe.steps.map((step, index) => ({ key: String(index), text: ste
         <input name="minutes" type="number" min="0" value={recipe.minutes} class="input input-bordered h-12 w-full" />
       </label>
     </div>
+    <label class="grid min-w-0 gap-1">
+      <span class="text-[13px] font-bold">Servings, optional</span>
+      <input name="serves" type="number" min="1" max="1000" step="1" value={recipe.serves || ''} class="input input-bordered h-12 w-full" />
+    </label>
+    <a class="kk-skip" href="#save-recipe">Skip to save options</a>
     <p class="text-[13px] text-kk-muted">To remove an ingredient or step, clear its text before saving.</p>
     <div class="grid items-start gap-6 md:grid-cols-2 md:gap-8">
       <section aria-labelledby="edit-ingredients" class="grid min-w-0 gap-3">
@@ -66,23 +71,24 @@ const steps = recipe.steps.map((step, index) => ({ key: String(index), text: ste
         <RecipeEditRows prefix="step:" kind="step" rows={steps.length ? steps : blank} />
       </section>
     </div>
-    <label class="grid gap-1">
+    <label class="grid min-w-0 gap-1">
       <span class="text-[13px] font-bold">{recipe.photo ? 'Photo, leave empty to keep this one' : 'Photo, optional'}</span>
       {recipe.photo && <img src={`/${recipe.photo}`} alt="" class="kk-form-photo" />}
       <input name="photo" type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif" class="file-input w-full" />
     </label>
-    <button class="btn btn-primary h-12 min-h-11 rounded-full in-data-[saving=on]:pointer-events-none in-data-[saving=on]:opacity-80"><span class="loading loading-spinner loading-sm hidden in-data-[saving=on]:inline-block" aria-hidden="true"></span>{draft ? 'Publish recipe' : 'Save recipe'}</button>
-    {draft && <button name="draft" value="1" formnovalidate class="btn btn-outline h-12 min-h-11 rounded-full in-data-[saving=on]:pointer-events-none">Save draft</button>}
+    <div class="kk-save-row flex gap-2">
+      <button id="save-recipe" type="submit" class="btn btn-primary h-12 min-h-11 flex-1 rounded-full">{draft ? 'Publish recipe' : 'Save recipe'}</button>
+      {draft && <button name="draft" value="1" formnovalidate class="btn btn-outline h-12 min-h-11 flex-1 rounded-full">Save draft</button>}
+    </div>
     <a href={leave} class="btn btn-ghost h-12 min-h-11 rounded-full">Cancel</a>
-    <p class="kk-form-error" hidden role="alert"></p>
   </form>
-  <button id="delete-recipe" type="button" data-id={recipe.id} data-version={version} data-name={recipe.name} class="btn btn-ghost mt-6 h-12 min-h-11 w-full rounded-full text-error" aria-haspopup="dialog">{draft ? 'Delete draft' : 'Delete recipe'}</button>
+  <button id="delete-recipe" type="button" class="btn btn-ghost mt-6 h-12 min-h-11 w-full rounded-full text-error" aria-haspopup="dialog">{draft ? 'Delete draft' : 'Delete recipe'}</button>
   <dialog id="delete-sheet" class="modal modal-bottom sm:modal-middle" aria-labelledby="delete-title">
     <div class="modal-box mx-auto max-w-md rounded-t-3xl bg-base-100 sm:rounded-box">
-      <h2 id="delete-title" class="text-xl font-extrabold">Delete {recipe.name}?</h2>
+      <h2 id="delete-title" class="text-xl font-extrabold">Delete {draft ? 'draft ' : ''}{recipe.name}?</h2>
       <p class="mt-2 text-kk-muted">{draft ? 'The draft goes for good. This cannot be undone.' : 'It goes from Recipes, Favorites and the Week. This cannot be undone.'}</p>
       <div class="mt-5 grid gap-2 pb-[env(safe-area-inset-bottom)]">
-        <button type="button" id="delete-confirm" class="btn btn-error h-12 rounded-full text-base">Delete recipe</button>
+        <button type="button" id="delete-confirm" class="btn btn-error h-12 rounded-full text-base">{draft ? 'Delete draft' : 'Delete recipe'}</button>
         <form method="dialog"><button class="btn btn-block h-12 rounded-full text-base">Cancel</button></form>
       </div>
     </div>
@@ -91,58 +97,5 @@ const steps = recipe.steps.map((step, index) => ({ key: String(index), text: ste
 </Base>
 
 <script>
-  import { tap } from '../../../scripts/haptic';
-
-  const form = document.querySelector<HTMLFormElement>('.kk-form')!;
-  const error = form.querySelector<HTMLElement>('.kk-form-error')!;
-  form.addEventListener('submit', (event) => {
-    event.preventDefault();
-    if (form.dataset.saving === 'on') return;
-    const fields = form.querySelectorAll<HTMLInputElement>('[name="name"], [name="source"]');
-    if (![...fields].every((field) => field.reportValidity())) {
-      return;
-    }
-    form.dataset.saving = 'on';
-    tap();
-    error.hidden = true;
-    void fetch(form.action, { method: 'post', body: new FormData(form, event.submitter), redirect: 'follow' }).then(async (response) => {
-      if (response.ok && response.redirected) {
-        location.assign(event.submitter?.getAttribute('name') === 'draft' ? '/recipe/new/#drafts' : response.url);
-        return;
-      }
-      form.dataset.saving = '';
-      error.textContent = response.status === 422 ? await response.text() : 'The recipe did not save. Try again.';
-      error.hidden = false;
-    }).catch(() => {
-      form.dataset.saving = '';
-      error.textContent = 'The recipe did not save. Try again.';
-      error.hidden = false;
-    });
-  });
-
-  const remove = document.querySelector<HTMLButtonElement>('#delete-recipe')!;
-  const sheet = document.querySelector<HTMLDialogElement>('#delete-sheet')!;
-  const confirmDelete = document.querySelector<HTMLButtonElement>('#delete-confirm')!;
-  remove.addEventListener('click', () => {
-    if (!remove.disabled) sheet.showModal();
-  });
-  confirmDelete.addEventListener('click', () => {
-    sheet.close();
-    tap();
-    remove.disabled = true;
-    error.hidden = true;
-    void fetch(`/api/recipes?id=${encodeURIComponent(remove.dataset.id ?? '')}&version=${encodeURIComponent(remove.dataset.version ?? '')}`, { method: 'delete' }).then(async (response) => {
-      if (response.ok) {
-        location.assign('/');
-        return;
-      }
-      remove.disabled = false;
-      error.textContent = response.status === 422 ? await response.text() : 'The recipe was not deleted. Try again.';
-      error.hidden = false;
-    }).catch(() => {
-      remove.disabled = false;
-      error.textContent = 'The recipe was not deleted. Try again.';
-      error.hidden = false;
-    });
-  });
+  import '../../../scripts/recipe-editor';
 </script>

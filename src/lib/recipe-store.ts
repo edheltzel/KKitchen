@@ -11,6 +11,7 @@ export type RecipeInput = {
   id: string;
   name: string;
   minutes: number;
+  serves?: number;
   meal: string;
   source?: string;
   photo?: PhotoUpload;
@@ -79,6 +80,9 @@ export const checkRecipe = (input: RecipeInput): ExampleRecipe => {
   if (!ID.test(input.id)) throw new RecipeRejected('A recipe needs an id of lowercase letters, numbers and dashes.');
   if (input.meal !== 'unspecified' && !MEALS.includes(input.meal)) throw new RecipeRejected('A recipe needs a meal: breakfast, lunch, dinner or snack.');
   if (!Number.isFinite(input.minutes) || input.minutes < 0) throw new RecipeRejected('Total minutes must be zero or more.');
+  if (input.serves !== undefined && (!Number.isInteger(input.serves) || input.serves < 0 || input.serves > 1000)) {
+    throw new RecipeRejected('Enter a whole number of servings from 1 to 1000, or leave it blank.');
+  }
   const previous = input.previous;
   const source = recipeSource(input.source ?? previous?.source);
   const prep = Math.min(previous?.prep ?? 0, input.minutes);
@@ -101,7 +105,7 @@ export const checkRecipe = (input: RecipeInput): ExampleRecipe => {
     ingredients,
     prep,
     cook: input.minutes - prep,
-    serves: previous?.serves ?? 0,
+    serves: input.serves ?? previous?.serves ?? 0,
     groups,
     steps,
     tags: previous?.tags ?? [],

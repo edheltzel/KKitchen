@@ -58,10 +58,12 @@ test('the original-recipe link appears only when the data has a source, in a new
       continue;
     }
     withSource++;
-    assert.equal(links.length, 1);
-    assert.ok(links[0].includes(`href="${r.source}"`));
-    assert.match(links[0], /target="_blank"/);
-    assert.match(links[0], /rel="noopener noreferrer"/);
+    assert.ok(links.length > 0, `${r.id}: original link is reachable`);
+    for (const link of links) {
+      assert.ok(link.includes(`href="${r.source}"`));
+      assert.match(link, /target="_blank"/);
+      assert.match(link, /rel="noopener noreferrer"/);
+    }
     assert.match(html, />Original recipe/);
   }
   assert.ok(withSource > 0 && withSource < exampleRecipes.length, 'some recipes have a source and some do not');

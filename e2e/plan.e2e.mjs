@@ -56,25 +56,32 @@ try {
 
   await click(`${card('example-1')} [data-role="plan"]`);
   await sleep(450);
-  check('the picker says planning it on another day moves it', (await text('#plan-sheet button[data-slot="3"] [data-role="day-status"]')) === 'Moves it from Tuesday (today)', await text('#plan-sheet button[data-slot="3"] [data-role="day-status"]'));
+  check('planning another day does not move the original', (await text('#plan-sheet button[data-slot="3"] [data-role="day-status"]')) === 'Free (today)');
   check('the day it is on says "Planned here"', (await text('#plan-sheet button[data-slot="1"] [data-role="day-status"]')) === 'Planned here');
   await click('#plan-sheet button[data-slot="3"]');
   await sleep(650);
-  check('moving it says "Moved from Tuesday" and clears Tuesday', (await status('example-1')) === 'On Thu. Moved from Tuesday' && (await saved()).entries[TUE].recipeId === null && (await saved()).entries[THU].recipeId === 'example-1', await status('example-1'));
-  check('the bar names the move', (await text('#undo-text')).endsWith('planned for Thursday. Moved from Tuesday'), await text('#undo-text'));
+  check('today and Tuesday both have pasta', (await status('example-1')) === 'On Tue, Thu' && (await saved()).entries[TUE].recipeId === 'example-1' && (await saved()).entries[THU].recipeId === 'example-1', await status('example-1'));
+  const tonight = () => ev(`document.querySelector('[data-tab="tonight"]').getAttribute('href')`);
+  check('the bar and Tonight both reflect the added day', (await text('#undo-text')).endsWith('planned for Thursday') && (await tonight()) === '/recipe/example-1/');
   await click('#undo-button');
   await sleep(200);
-  check('Undo puts it back on Tuesday and Thursday is free again', (await saved()).entries[TUE].recipeId === 'example-1' && (await saved()).entries[THU].recipeId === null && (await status('example-1')).startsWith('On Tue'), await status('example-1'));
+  check('Undo clears Thursday and Tonight, leaving Tuesday alone', (await saved()).entries[TUE].recipeId === 'example-1' && (await saved()).entries[THU].recipeId === null && (await status('example-1')) === 'On Tue' && (await tonight()) === '/week/', await status('example-1'));
   await plan('example-1', 3);
+  await click(`${card('example-1')} [data-role="plan"]`);
+  await click('#plan-next');
+  check('next Monday is available in the picker', (await text('#plan-sheet button[data-slot="0"] [data-role="day-label"]')) === 'Monday, Nov 2');
+  await click('#plan-sheet button[data-slot="0"]');
+  await sleep(500);
+  check('next Monday is saved without changing Tonight', (await saved()).entries['2026-11-02'].recipeId === 'example-1' && (await tonight()) === '/recipe/example-1/');
 
   await goto('/week/');
   check('the Week page shows the same plan', (await text('#week-list li[data-day="2026-10-29"] [data-role="name"]')) === 'Weeknight Pasta');
   await goto('/');
-  check('after closing and reopening, the cards still say where each dinner is', (await status('example-1')) === 'On Thu');
+  check('after closing and reopening, the cards show both weeks', (await status('example-1')) === 'On Tue, Thu, next Mon', await status('example-1'));
 
   await ev("window.__fail = true; const set2 = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (window.__fail && k === 'kk:week-plan') throw new Error('full'); return set2.call(this, k, v); };");
   await plan('example-4', 5);
-  check('a failed save shows the Week plan banner, Plan buttons pause', (await visible('#week-unavailable')) && (await text('#week-unavailable p')) === 'Week plan unavailable. Your changes will save when you tap Retry.' && (await ev("[...document.querySelectorAll('[data-role=\"plan\"]')].every((b) => b.disabled)")));
+  check('a failed save shows Retry, pauses Plan and offers no Undo', (await visible('#week-unavailable')) && /Tap Retry/.test(await text('#week-unavailable p')) && !(await visible('#undo-bar')) && (await ev("[...document.querySelectorAll('[data-role=\"plan\"]')].every((b) => b.disabled)")));
   check('Retry is at least 44px tall', (await rect('#week-retry')).h >= 44);
   const planHit = await ev(`(() => {
     const plan = document.querySelector('[data-role="plan"]');

@@ -75,7 +75,7 @@ test('tray has a "Who liked it" group: Family favorites, Ed loved it, Kristina l
   assert.match(tray, /id="who-note"[^>]*>[^<]*any of them/);
 });
 
-test('no rating or favorite data is baked into the built page (ratings live only on the phone)', () => {
-  assert.ok(!/data-rated|data-loved|aria-pressed="true"/.test(home));
+test('no rating or favorite data is baked into the recipe cards', () => {
+  for (const card of articles) assert.doesNotMatch(card, /data-rated|data-loved|aria-pressed="true"/);
   assert.ok(distFiles().length > 0);
 });

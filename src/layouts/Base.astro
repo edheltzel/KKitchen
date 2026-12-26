@@ -18,7 +18,7 @@ export const prerender = true;
 ---
 
 <!doctype html>
-<html lang="en" data-person={Astro.locals.person}>
+<html lang="en" data-person={process.env.KK_DATA === 'fixture' ? undefined : Astro.locals.person}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -63,6 +63,7 @@ export const prerender = true;
       <slot />
     </main>
     <div id="bottom-stack" class:list={['fixed inset-x-0 bottom-0 z-10 mx-auto', frame, 'bg-base-100', !bare && !hasSearch && 'pt-6']}>
+      <p id="saved-message" role="status" hidden class="kk-notice mx-4 mb-2 rounded-2xl px-4 py-2 font-bold"></p>
       <slot name="above" />
       <slot name="search" />
       <slot name="replaces-tabs" />
@@ -70,6 +71,19 @@ export const prerender = true;
     </div>
     <script>
       import '../scripts/stack-room';
+      import { pageSession } from '../scripts/phone-storage';
+      const storage = pageSession();
+      const key = `kk-recipe-saved:${location.pathname}`;
+      const message = storage.getItem(key);
+      if (message) {
+        storage.removeItem(key);
+        const notice = document.querySelector<HTMLElement>('#saved-message')!;
+        notice.textContent = message;
+        notice.hidden = false;
+        const hide = () => { notice.hidden = true; };
+        setTimeout(hide, 4000);
+        addEventListener('pagehide', hide, { once: true });
+      }
     </script>
   </body>
 </html>

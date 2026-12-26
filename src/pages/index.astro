@@ -20,15 +20,29 @@ for (const [name, value] of Object.entries(liveRecipeHeaders)) Astro.response.he
 ---
 
 <Base active="recipes" wide>
+  <a class="kk-skip" href="#search-input">Skip to recipe search</a>
   <header class="flex items-center justify-between gap-3 sm:mt-3">
     <h1><Logo /></h1>
     <ThemePicker />
   </header>
+  <div id="desktop-search"></div>
+  <a id="tonight-card" hidden class="kk-tonight mt-3 rounded-2xl bg-kk-card px-4 py-2">
+    <span class="text-[13px] font-bold text-kk-accent">Tonight</span>
+    <strong class="wrap-anywhere"></strong>
+    <span aria-hidden="true">→</span>
+  </a>
   <div class="flex flex-wrap items-center gap-x-3">
     <p id="recipe-count" aria-live="polite" class="mt-3 font-bold text-kk-accent">{count} {count === 1 ? 'recipe' : 'recipes'}</p>
-    <span class="mt-3 flex-1 border-b-2 border-dotted border-kk-muted/30" aria-hidden="true"></span>
+    <select id="recipe-order" aria-label="Sort recipes" class="select mt-3 min-h-11 w-auto text-base">
+      <option value="default">Sort by</option>
+      <option value="recent">Recently added</option>
+      <option value="name">A to Z</option>
+      <option value="time">Cooking time</option>
+      <option value="loved">Most loved</option>
+    </select>
     <MePicker />
   </div>
+  <p id="sort-status" role="status" class="text-kk-muted"></p>
   {isFixture && <p class="mt-1 text-[13px] text-kk-muted">Example recipes only: placeholder content, not real recipes.</p>}
   <div id="chips" class="mt-3 flex flex-wrap gap-2" hidden></div>
   <div id="empty" hidden class="card card-border mt-6 border-base-300 bg-kk-card p-5 text-center">

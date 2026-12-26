@@ -101,7 +101,8 @@ test('keep-awake: the pill, the "may sleep" chip and the banner text (hidden unt
     const html = page(r);
     assert.match(html, /id="wake-status"/);
     assert.match(html, /<div[^>]*id="wake-banner"[^>]*hidden/);
-    assert.ok(html.includes("Couldn't keep the screen on. Set Auto-Lock to Never in Settings."));
+    assert.match(html, /Your screen may sleep/);
+    assert.doesNotMatch(html, /Auto-Lock to Never/);
     assert.match(html, /<button[^>]*id="wake-dismiss"[^>]*>Got it<\/button>/);
   }
 });

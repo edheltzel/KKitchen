@@ -11,7 +11,7 @@ for (const name of ['kk-light', 'kk-dark']) {
     const t = theme(name);
     const text = [
       ['Plan button text (accent) on the card', t['--kk-accent-text'], t['--kk-card']],
-      ['"Moved from" / "Replaced" note and plan status (accent) on the card', t['--kk-accent-text'], t['--kk-card']],
+      ['"Replaced" note and plan status (accent) on the card', t['--kk-accent-text'], t['--kk-card']],
       ['dinner name on the card', t['--color-base-content'], t['--kk-card']],
       ['today label (accent) on the page', t['--kk-accent-text'], t['--color-base-100']],
       ['other day labels and the hint (muted) on the page', t['--kk-muted'], t['--color-base-100']],

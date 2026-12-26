@@ -19,18 +19,32 @@ const addFor = async (day, recipe) => {
 try {
   // 1. the week view: Monday to Sunday of the phone's week, today marked, every day empty to start
   await goto('/week/');
-  check('header shows the week range "Oct 26 – Nov 1"', (await text('#week-range')) === 'Oct 26 – Nov 1', await text('#week-range'));
+  check('header includes the calendar year', (await text('#week-range')) === 'Oct 26 – Nov 1, 2026', await text('#week-range'));
   const days = await ev("[...document.querySelectorAll('#week-list li')].map((li) => li.dataset.day)");
   check('seven rows, Monday 26 Oct to Sunday 1 Nov', JSON.stringify(days) === JSON.stringify([MON, TUE, WED, THU, FRI, SAT, SUN]), JSON.stringify(days));
   check('only Thursday is marked as today', (await ev("[...document.querySelectorAll('#week-list li[data-today]')].map((li) => li.dataset.day).join()")) === THU);
   check('every empty day offers "+ Add a dinner" with a target at least 44px tall', await ev(`[...document.querySelectorAll('#week-list [data-role="add"]')].length === 7 && [...document.querySelectorAll('#week-list [data-role="add"]')].every((b) => b.textContent.trim() === '+ Add a dinner' && b.getBoundingClientRect().height >= 44)`));
   check('the page does not scroll sideways at 390px', await ev('document.documentElement.scrollWidth <= innerWidth'));
+  check('today is named with the date', (await text(`${row(THU)} [aria-current=\"date\"]`)) === 'Thu Oct 29 · Today');
+  await click('#week-prev');
+  check('Previous goes to last week, with no today highlight', await waitFor(`document.querySelector('#week-title')?.textContent === 'Last week' && !document.querySelector('[data-today]')`));
+  await click('#week-today');
+  check('Today returns to this week', await waitFor(`document.querySelector('[data-today]')?.dataset.day === '${THU}'`));
+  await click('#week-next');
+  check('Next goes forward seven days', await waitFor(`document.querySelector('#week-title')?.textContent === 'Next week' && !!document.querySelector('[data-day=\"2026-11-02\"]')`));
+  await click('#week-today');
+  await waitFor(`document.querySelector('[data-today]')?.dataset.day === '${THU}'`);
 
   // 2. planning from the week: Add a dinner opens the recipe sheet for that day
   await click(`${dinner(TUE)} [data-role="add"]`);
   await sleep(450);
-  check('Add a dinner on Tuesday opens the sheet titled for Tuesday', (await ev("document.querySelector('#add-sheet').open")) && (await text('#add-title')) === 'Dinner for Tuesday', await text('#add-title'));
+  check('Add a dinner names the weekday and date', (await ev("document.querySelector('#add-sheet').open")) && (await text('#add-title')) === 'Dinner for Tuesday, Oct 27', await text('#add-title'));
   check('every recipe row in the sheet is at least 44px tall', await ev("[...document.querySelectorAll('#add-sheet [data-id]')].every((b) => b.getBoundingClientRect().height >= 44)"));
+  const search = (value) => ev(`(() => { const input = document.querySelector('#dinner-search'); input.value = ${JSON.stringify(value)}; input.dispatchEvent(new Event('input')); })()`);
+  await search('No such soup');
+  check('an empty search has an explanation', await visible('#dinner-empty'));
+  await search('  SOUP ');
+  check('filtering by name leaves the matching recipe available', !(await visible('#dinner-empty')) && await visible('#add-sheet [data-id=\"example-3\"]') && !(await visible('#add-sheet [data-id=\"example-1\"]')));
   await click('#add-sheet button[data-id="example-3"]');
   await sleep(200);
   check('picking a recipe closes the sheet and the dinner shows on Tuesday', !(await ev("document.querySelector('#add-sheet').open")) && (await name(TUE)) === 'Tomato Soup', await name(TUE));
@@ -38,18 +52,22 @@ try {
   check('it is saved under the one key kk:week-plan with a time', s1?.v === 1 && s1.entries[TUE]?.recipeId === 'example-3' && typeof s1.entries[TUE].at === 'number', JSON.stringify(s1));
   check('the Remove button is an icon: named "Remove <dish> from <day>", no visible word, no title, a hidden svg, outlined, a box of at least 44 by 44', await ev(`(() => { const b = document.querySelector('${dinner(TUE)} button[aria-label^="Remove "]'); const r = b.getBoundingClientRect(); const v = b.querySelector('svg'); return b.getAttribute('aria-label') === 'Remove Tomato Soup from Tuesday' && !b.hasAttribute('title') && b.textContent.trim() === '' && !!v && v.getAttribute('aria-hidden') === 'true' && r.height >= 44 && r.width >= 44 && getComputedStyle(b).borderTopWidth !== '0px'; })()`), JSON.stringify(await rect(`${row(TUE)} button[aria-label^="Remove "]`)));
 
-  // 3. moving: planning a recipe that is on another day moves it and says so
+  // 3. repeats: the same recipe can be planned for more than one date
   await addFor(THU, 'example-3');
-  check('planning it on Thursday moves it: Thursday has it, Tuesday is empty again', (await name(THU)) === 'Tomato Soup' && (await visible(`${dinner(TUE)} [data-role="add"]`)) && !(await ev(`!!document.querySelector('${dinner(TUE)} [data-role="name"]')`)));
-  check('the row says "Moved from Tuesday"', (await text(`${dinner(THU)} [data-role="note"]`)) === 'Moved from Tuesday', await text(`${dinner(THU)} [data-role="note"]`));
-  check('the live region says it too', (await text('#week-live')) === 'Moved from Tuesday', await text('#week-live'));
-  const s2 = await saved();
-  check('Tuesday is kept as a timestamped empty entry', s2.entries[TUE]?.recipeId === null && s2.entries[TUE].at > s1.entries[TUE].at, JSON.stringify(s2.entries[TUE]));
+  check('Thursday has the same dinner as Tuesday', (await name(THU)) === 'Tomato Soup' && (await name(TUE)) === 'Tomato Soup');
+  check('the live region names the new dinner', (await text('#week-live')) === 'Planned Tomato Soup on Thursday.', await text('#week-live'));
+  check('the other dinner stays saved', (await saved()).entries[TUE]?.recipeId === 'example-3');
+  const tonight = () => ev(`document.querySelector('[data-tab=\"tonight\"]').getAttribute('href')`);
+  check('Tonight updates without a reload', (await tonight()) === '/recipe/example-3/');
 
   // 4. replacing: planning another recipe on a day that has a dinner replaces it
   await addFor(THU, 'example-1');
   check('a day that has a dinner is replaced (one dinner per day)', (await name(THU)) === 'Weeknight Pasta' && (await ev(`document.querySelectorAll('${dinner(THU)} [data-role="name"]').length`)) === 1);
   check('the row says "Replaced Tomato Soup"', (await text(`${dinner(THU)} [data-role="note"]`)) === 'Replaced Tomato Soup', await text(`${dinner(THU)} [data-role="note"]`));
+  check('Tonight follows the replacement', (await tonight()) === '/recipe/example-1/');
+  await click('#undo-button');
+  check('Undo restores the previous recipe in Week and Tonight', (await name(THU)) === 'Tomato Soup' && (await tonight()) === '/recipe/example-3/');
+  await addFor(THU, 'example-1');
 
   check('tapping a dinner is a 44px-tall button that opens the sheet to change it', await ev(`(() => { const b = document.querySelector('${dinner(THU)} [data-role="change"]'); return !!b && b.getBoundingClientRect().height >= 44 && b.getAttribute('aria-label') === 'Change the dinner on Thursday'; })()`));
 
@@ -81,6 +99,7 @@ try {
   await release();
   check('lifting a long swipe removes the dinner', (await visible(`${dinner(THU)} [data-role="add"]`)) && !(await ev(`!!document.querySelector('${dinner(THU)} [data-role="name"]')`)));
   check('and Thursday is kept as a timestamped empty entry', (await saved()).entries[THU].recipeId === null);
+  check('removing dinner immediately sends Tonight to Week', (await tonight()) === '/week/');
   await addFor(THU, 'example-1');
   y = await swipeY();
   await h.drag(340, y, 255, y);
@@ -124,7 +143,7 @@ try {
   await addFor(THU, 'example-1');
   await ev("window.__fail = true; const set2 = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (window.__fail && k === 'kk:week-plan') throw new Error('full'); return set2.call(this, k, v); };");
   await click(`${dinner(THU)} button[aria-label^="Remove "]`); // fails: the dinner is not removed, no Undo is offered
-  check('a failed save shows "Week plan unavailable. Your changes will save when you tap Retry."', (await visible('#week-unavailable')) && (await text('#week-unavailable p')) === 'Week plan unavailable. Your changes will save when you tap Retry.', await text('#week-unavailable p'));
+  check('a failed save explains how to retry without promising a save', (await visible('#week-unavailable')) && /Tap Retry/.test(await text('#week-unavailable p')), await text('#week-unavailable p'));
   check('a failed removal offers no Undo and the dinner is still shown', !(await visible('#undo-bar')) && (await visible('nav[aria-label="Main"]')) && (await name(THU)) === 'Weeknight Pasta');
   check('Retry is at least 44px tall', (await rect('#week-retry')).h >= 44);
   check('Add, change and Remove are paused while it is unavailable', await ev("[...document.querySelectorAll('#week-list button')].every((b) => b.disabled)"));

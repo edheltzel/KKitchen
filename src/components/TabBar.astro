@@ -1,4 +1,6 @@
 ---
+import { isFixture } from '../data/examples';
+
 interface Props {
   active: 'recipes' | 'week' | 'add' | 'favorites';
 }
@@ -24,6 +26,7 @@ export const prerender = true;
       <a
         href={tab.href}
         data-tab={tab.id}
+        data-local-week={tab.id === 'tonight' && isFixture ? '' : undefined}
         class:list={[tab.id === 'add' ? 'group overflow-visible text-kk-accent focus-visible:outline-none active:opacity-80' : item, tab.id === active && 'dock-active']}
         aria-current={tab.id === active ? 'page' : undefined}
       >
@@ -67,7 +70,7 @@ export const prerender = true;
 <script>
   import { createSession } from '../scripts/browse-state';
   import { pageSession } from '../scripts/phone-storage';
-  import { createWeekClient } from '../scripts/week-shared-client';
+  import { watchTonight } from '../scripts/week-ui';
   import { recipeHref } from '../lib/recipe-links';
 
   const link = document.querySelector<HTMLAnchorElement>('nav[aria-label="Main"] a[data-tab="recipes"]');
@@ -81,16 +84,10 @@ export const prerender = true;
 
   const tonight = document.querySelector<HTMLAnchorElement>('nav[aria-label="Main"] a[data-tab="tonight"]');
   if (tonight) {
-    const now = new Date();
-    const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-    createWeekClient()
-      .get(day, 'dinner')
-      .then((slot) => {
-        const id = slot.recipes?.[0];
-        if (!id) return;
-        tonight.setAttribute('href', recipeHref(id));
-        tonight.setAttribute('aria-label', "Tonight's dinner");
-      })
-      .catch(() => undefined);
+    document.addEventListener('DOMContentLoaded', () => watchTonight((id) => {
+      tonight.href = id ? recipeHref(id) : '/week/';
+      tonight.setAttribute('aria-label', id ? "Tonight's dinner" : 'Tonight · Open Week');
+      document.dispatchEvent(new CustomEvent('kk:tonight', { detail: id }));
+    }), { once: true });
   }
 </script>

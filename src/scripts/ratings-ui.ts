@@ -5,7 +5,7 @@
 import { PERSON_LABEL, PEOPLE, RATING_LABEL, isFamilyFavorite, ratingOf, type Person, type Rating } from './ratings';
 import { RATINGS_KEY, createIdentity, createLocalRatingsStore } from './ratings-store';
 import { createRatingsController, type RatingsView } from './ratings-controller';
-import { phoneStorage } from './phone-storage';
+import { pageSession, phoneStorage } from './phone-storage';
 import { tap } from './haptic';
 import type { UndoOffer, createUndoSlot } from './undo-slot';
 
@@ -14,7 +14,7 @@ const $ = <T extends HTMLElement>(selector: string): T => document.querySelector
 const knownPerson = (value: unknown): Person | null => PEOPLE.find((person) => person === value) ?? null;
 
 function signedInPerson(): Person | null {
-  return knownPerson(/(?:^|;\s*)kk-person=([^;]*)/.exec(document.cookie)?.[1]);
+  return knownPerson(document.documentElement.dataset.person ?? /(?:^|;\s*)kk-person=([^;]*)/.exec(document.cookie)?.[1]);
 }
 
 /** The first visit to a prerendered page can skip the middleware that sets the identity cookie. */
@@ -59,7 +59,8 @@ export function mountRatings({
   }));
 
   const storage = phoneStorage();
-  const identity = signedIn ? { get: () => signedIn, set: () => {} } : createIdentity(storage);
+  const choice = signedIn ? createIdentity(pageSession(), `kk:rater:${signedIn}`) : createIdentity(storage);
+  const identity = { get: () => choice.get() ?? signedIn, set: choice.set };
   const sharedStore = {
     async load() {
       const response = await fetch('/api/ratings');
@@ -116,6 +117,8 @@ export function mountRatings({
       card.badge.hidden = !(ratings && isFamilyFavorite(ratings, card.id));
     }
     for (const select of meSelects) select.value = me ?? '';
+    const label = document.querySelector('#active-rater');
+    if (label) label.textContent = me ? `Rating as ${PERSON_LABEL[me]}` : '';
     meHint.hidden = me !== null;
     if (me !== null && inlinePicker) inlinePicker.hidden = true;
     if (me !== null) meHint.dataset.nudge = 'off';
@@ -163,6 +166,10 @@ export function mountRatings({
   // Another tab, or coming back to the app, may have changed the ratings.
   addEventListener('storage', (event) => event.key === RATINGS_KEY && void controller.refresh());
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && void controller.refresh());
+  addEventListener('pageshow', (event) => {
+    const person = identity.get();
+    if (event.persisted && person && person !== controller.view().me) controller.setMe(person);
+  });
   render();
   return { controller };
 }

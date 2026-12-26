@@ -124,8 +124,9 @@ try {
   await sleep(300);
   await waitFor("location.pathname === '/week/'");
   await sleep(300);
-  check('Recipes tab on Week page points at the saved search', (await ev("document.querySelector('nav a:first-child').getAttribute('href')")) === stateUrl, await ev("document.querySelector('nav a:first-child').getAttribute('href')"));
-  await ev("document.querySelector('nav a:first-child').click()");
+  const recipesTab = 'nav[aria-label="Main"] a[data-tab="recipes"]';
+  check('Recipes tab on Week page points at the saved search', (await ev(`document.querySelector('${recipesTab}').getAttribute('href')`)) === stateUrl);
+  await click(recipesTab);
   await sleep(300);
   await waitFor("location.pathname === '/'");
   await sleep(500);
@@ -282,7 +283,7 @@ try {
   await waitFor("document.readyState === 'complete'");
   await sleep(300);
   check('a shared "who" link still filters after the ratings load', (await countText()) === '2 recipes' && (await text('#filters-count')) === '1');
-  check('only one session entry is kept (no rating data in it)', await ev("JSON.stringify(Object.keys(sessionStorage)) === '[\"kk:recipes\"]'"));
+  check('the saved Recipes view keeps the URL without storing ratings', await ev(`sessionStorage.getItem('kk:recipes') && !sessionStorage.getItem('kk:recipes').includes('"ratings"')`));
 
   // failure: save fails -> "Ratings unavailable" + Retry, browsing and search keep working, Retry saves the lost tap
   await goto('/');

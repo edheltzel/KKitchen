@@ -6,7 +6,7 @@ export const prerender = false;
 
 <Base title="Bring in your saved recipes · Kris's Kitchen">
   <h1 class="text-3xl font-extrabold tracking-tight">Bring in what this phone saved</h1>
-  <p id="import-summary" class="mt-2 text-kk-muted">Checking this phone.</p>
+  <p id="import-summary" role="status" class="mt-2 text-kk-muted">Checking this phone.</p>
   <div id="import-actions" hidden class="mt-4 flex gap-3">
     <button type="button" id="import-confirm" class="btn btn-primary h-12 min-h-11 flex-1 rounded-full">Copy it in</button>
     <button type="button" id="import-decline" class="btn h-12 min-h-11 flex-1 rounded-full">Not now</button>
@@ -25,19 +25,33 @@ export const prerender = false;
     summary.textContent = 'Nothing on this phone to copy.';
   } else {
     const dinners = copy.dinners.length;
-    summary.textContent = `${copy.ratings.length} ratings and ${dinners} planned dinner${dinners === 1 ? '' : 's'}.`;
+    const count = (n: number, label: string) => `${n} ${label}${n === 1 ? '' : 's'}`;
+    summary.textContent = [
+      copy.ratings.length && count(copy.ratings.length, 'rating'),
+      dinners && count(dinners, 'planned dinner'),
+      copy.ticks.length && count(copy.ticks.length, 'ingredient check'),
+    ].filter(Boolean).join(', ') + '. Existing dinners will stay in place.';
     actions.hidden = false;
   }
 
-  document.querySelector('#import-confirm')?.addEventListener('click', async () => {
+  const confirm = document.querySelector<HTMLButtonElement>('#import-confirm')!;
+  confirm.addEventListener('click', async () => {
     if (!copy) return;
-    const response = await fetch('/api/import', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(copy) });
-    if (response.ok) {
+    confirm.disabled = true;
+    summary.textContent = 'Copying…';
+    try {
+      const response = await fetch('/api/import', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(copy) });
+      if (!response.ok) throw new Error('Import unavailable');
       const result = await response.json();
       markImported(storage);
+      actions.hidden = true;
       summary.textContent = result.skipped?.length
         ? `Copied. ${result.skipped.length} dinner${result.skipped.length === 1 ? '' : 's'} already planned, left as they were.`
         : 'Copied.';
+    } catch {
+      summary.textContent = 'Could not finish copying. The originals are still on this phone.';
+      confirm.disabled = false;
+      confirm.textContent = 'Retry';
     }
   });
   document.querySelector('#import-decline')?.addEventListener('click', () => {
