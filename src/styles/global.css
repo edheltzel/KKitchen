@@ -426,7 +426,7 @@
 }
 @media (width < 48rem), (pointer: coarse) {
   #recipe {
-    padding-bottom: max(2.75rem, 100lvh - 100svh);
+    padding-bottom: max(6rem, 100lvh - 100svh);
   }
 }
 @media (width < 48rem), (any-pointer: coarse) {
