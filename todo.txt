@@ -13,7 +13,7 @@ x 2026-11-18 2026-11-18 Build the shared kitchen from the plan +kriskitchen note
 x 2026-11-18 2026-11-18 U2 sign-in for two people: Cloudflare Access identity mapped to Ed or Kristina, others rejected +kriskitchen note:/Users/ed/Developer/KrisKitchen/docs/plans/2026-11-18-shared-kitchen-plan.md
 x 2026-11-18 2026-11-18 U3 recipes become markdown: the three real recipes seeded into R2 and read at request time +kriskitchen note:/Users/ed/Developer/KrisKitchen/docs/plans/2026-11-18-shared-kitchen-plan.md
 x 2026-11-18 2026-11-18 U4 the recipe form: plain inputs that write a recipe to R2 so the other person sees it without a deploy +kriskitchen note:/Users/ed/Developer/KrisKitchen/docs/plans/2026-11-18-shared-kitchen-plan.md
-2026-11-24 If Kristina hits a sign-in problem, check her email on the kriskitchen Access policy in Zero Trust (her live test skipped by Ed 2026-12-08) +kriskitchen
+x 2026-12-14 2026-11-24 If Kristina hits a sign-in problem, check her email on the kriskitchen Access policy in Zero Trust (her live test skipped by Ed 2026-12-08) +kriskitchen resolution:closed-by-Ed report:todo.txt status:done
 x 2026-12-06 2026-11-24 Planning from a card still writes the phone's kk:week, so the next Recipes visit redirects to /import (src/scripts/browse.ts:24, import-local.ts localCopy); also breaks e2e/plan reopen check +kriskitchen
 x 2026-12-06 2026-11-24 Local D1 was made before meal_slots.seen existed and db/schema.sql has no migration; add a migrations folder so local and remote D1 match +kriskitchen
 x 2026-12-06 2026-12-06 Double-tapping Save on a recipe edit stays on the form +kriskitchen
@@ -32,7 +32,7 @@ x 2026-12-08 2026-12-08 New UI: Week page on daisyUI (Undo bar as alert, Earlier
 x 2026-12-08 2026-12-08 New UI: Favorites page on daisyUI (tabs tabs-box) +kriskitchen note:/Users/ed/Developer/KrisKitchen/docs/plans/2026-12-08-new-ui.md
 x 2026-12-08 2026-12-08 New UI: Cook mode on daisyUI components +kriskitchen note:/Users/ed/Developer/KrisKitchen/docs/plans/2026-12-08-new-ui.md
 x 2026-12-08 2026-12-08 Built CSS is 101.7 KB of the 102,400 byte cap; decide: raise the cap or a daisyUI exclude list, before the next page @waiting on Ed +kriskitchen note:/Users/ed/Developer/KrisKitchen/docs/plans/2026-12-08-new-ui.md
-2026-12-08 The Tonight dock item: open the recipe page or go straight to cook mode @waiting on Ed +kriskitchen note:/Users/ed/Developer/KrisKitchen/docs/plans/2026-12-08-new-ui.md
+x 2026-12-14 2026-12-08 The Tonight dock item: retain recipe page by default and Week when no dinner is planned +kriskitchen report:src/components/TabBar.astro verification:2-browser-checks status:done
 x 2026-12-08 2026-12-08 iPhone haptics (K2): decided Android only; navigator.vibrate feature-detected, no iOS switch-overlay, iPhone gets the visual press. Ed can ask for the iOS workaround later +kriskitchen
 x 2026-12-08 2026-12-08 Haptics on rate, Undo, Week add/remove, save, delete (K1) +kriskitchen report:docs/plans/2026-12-08-usability-audit.md
 x 2026-12-08 2026-12-08 Undo bar: keep focus, pause timer on focus/hover, always-on live region, enter/exit motion (U1 U2 U3 M1) +kriskitchen report:docs/plans/2026-12-08-usability-audit.md
@@ -44,6 +44,20 @@ x 2026-12-11 2026-12-11 Edit button on each recipe page so a recipe can be delet
 x 2026-12-11 2026-12-11 Save a recipe as a draft, with a Drafts list on the new recipe page +kriskitchen branch:feat/recipe-edit-drafts commit:bc8b260 pr:https://github.com/edheltzel/KKitchen/pull/19 status:done
 x 2026-12-11 2026-12-11 Own favicon and app icons, plus a Logo component holding the wordmark until the real logo lands +kriskitchen branch:feat/favicon-logo pr:https://github.com/edheltzel/KKitchen/pull/20 status:done
 x 2026-12-11 2026-12-11 Make recipe delete and new-recipe ID reservation atomic with saves (R2 has no conditional delete; roborev 1179-1182, Pullfrog PR 19) +kriskitchen pr:https://github.com/edheltzel/KKitchen/pull/19 status:done
-2026-12-11 One unreadable saved recipe file blocks opening, saving or deleting every other recipe; read only the target file (roborev 1176, 1180) +kriskitchen
+x 2026-12-14 2026-12-11 One unreadable saved recipe file blocks opening, saving or deleting every other recipe; read only the target file (roborev 1176, 1180) +kriskitchen resolution:closed-by-Ed-not-fixed report:todo.txt status:done
 x 2026-12-12 2026-12-12 npm run prune-versions removes old Worker versions, keeping the newest 5 and the live one +kriskitchen branch:chore/prune-versions pr:https://github.com/edheltzel/KKitchen/pull/22 status:done
-2026-12-12 Theme picker: Light, Dark or Auto per phone @review +kriskitchen branch:feat/theme-picker commit:ca8d3ff commit:19340fd commit:3bd51cb
+2026-12-12 Merge cf-migrate and verify Workers Builds uses cf deploy +kriskitchen branch:migrate/cf-cutover approved:2026-12-14 pr:https://github.com/edheltzel/KKitchen/pull/30 @waiting human approval requested at 9fa790d after rollback docs. Clean install, typecheck, 464 tests, build, 20 reuse checks and cf prebuilt dry-run passed. review:https://github.com/edheltzel/KKitchen/pull/30#pullrequestreview-6341899069
+x 2026-12-12 2026-12-12 Theme picker: Light, Dark or Auto per phone @review +kriskitchen branch:feat/theme-picker commit:ca8d3ff commit:19340fd commit:3bd51cb pr:https://github.com/edheltzel/KKitchen/pull/23 status:done
+x 2026-12-12 2026-12-12 Rating as select and animated theme icon button @review +kriskitchen branch:feat/picker-polish pr:https://github.com/edheltzel/KKitchen/pull/24 status:done
+x 2026-12-12 2026-12-12 Add subtle kitchen textures and feedback for taps and selections +kriskitchen report:src/styles/global.css status:done
+x 2026-12-12 2026-12-12 Refine the recipe library and shared controls with Taste and Impeccable +kriskitchen report:.empryo/tmp/kk-taste/phone.png status:done
+x 2026-12-12 2026-12-12 Fix mobile recipe footer overlap with the dock and dev toolbar +kriskitchen report:.empryo/tmp/kk-recipe-mobile/comparison.png status:done
+x 2026-12-12 2026-12-12 Publish recipe library and mobile dock fixes and stop the Astro dev server +kriskitchen branch:feat/recipe-layout pr:https://github.com/edheltzel/KKitchen/pull/25 status:done
+x 2026-12-12 2026-12-12 Keep wrapped Undo messages above Add on narrow phones +kriskitchen note:/Users/ed/Developer/KrisKitchen/docs/plans/2026-12-12-pr-25-feedback.md pr:https://github.com/edheltzel/KKitchen/pull/25 status:done
+x 2026-12-12 2026-12-12 Size recipe columns for the available width with a scrollbar +kriskitchen note:/Users/ed/Developer/KrisKitchen/docs/plans/2026-12-12-pr-25-feedback.md pr:https://github.com/edheltzel/KKitchen/pull/25 status:done
+x 2026-12-13 2026-12-13 Save TikTok and Instagram links on recipes and drafts +kriskitchen report:tests/recipe-form.test.mjs status:done pr:https://github.com/edheltzel/KKitchen/pull/26
+x 2026-12-13 2026-12-13 Publish link-only recipe cards with automatic cover photos +kriskitchen report:e2e/saved-catalog.e2e.mjs status:done pr:https://github.com/edheltzel/KKitchen/pull/26
+x 2026-12-13 2026-12-13 Keep Original recipe and Rating as clear of the dock after pull-to-refresh +kriskitchen report:e2e/recipe.e2e.mjs status:done
+x 2026-12-13 2026-12-13 Show original creator above Ratings on recipe detail +kriskitchen report:.empryo/tmp/kk-creator/Ed.png status:done
+x 2026-12-14 2026-12-14 Replace the K favicon with the tomato logo +kriskitchen status:done branch:mito/gluten-free-filter pr:https://github.com/edheltzel/KKitchen/pull/28
+x 2026-12-14 2026-12-14 Gluten-free filter includes recipes with gluten-free language (isGlutenFree in src/lib/gluten-free.ts, read time only) +kriskitchen status:done branch:mito/gluten-free-filter pr:https://github.com/edheltzel/KKitchen/pull/28

@@ -16,7 +16,7 @@ Use the shared `recipeGridClass` for Recipes and Favorites. Keep the rating and 
 
 Allow for a scrollbar when sizing the recipe grid. Keep wrapped Undo text above the raised Add button at 320px.
 
-On mobile, keep the last recipe control above the dock when the browser toolbar returns. Check both recipes with an original link and recipes ending at the person picker in `e2e/recipe.e2e.mjs`.
+On mobile, keep the last recipe control above the dock when the browser toolbar returns. Reload at the end of the page and shrink the viewport by 90px without scrolling again. Check both recipes with an original link and recipes ending at the person picker in `e2e/recipe.e2e.mjs`.
 
 Keep recipe links in the existing `source` field. Save link publishes directly to Recipes without a name, ingredients or steps. Keep the original URL even if preview metadata is unavailable. Never replace a user-uploaded photo with a preview. An omitted field preserves the link; an empty field clears it on a written recipe. A published card must retain either a link or a written recipe.
 

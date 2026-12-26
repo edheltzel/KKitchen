@@ -184,12 +184,15 @@ try {
     await send('Emulation.setDeviceMetricsOverride', phone);
     await goto(`/recipe/${recipe}/`);
     await ev('document.fonts.ready.then(() => window.scrollTo(0, document.documentElement.scrollHeight))');
-    await send('Emulation.setDeviceMetricsOverride', { ...phone, height: PHONE_HEIGHT - 44 });
-    const resized = await waitFor(`innerHeight === ${PHONE_HEIGHT - 44}`);
+    await reload();
+    const restored = await waitFor('scrollY > 0 && document.documentElement.scrollHeight - innerHeight - scrollY <= 8');
+    const height = PHONE_HEIGHT - 90;
+    await send('Emulation.setDeviceMetricsOverride', { ...phone, height });
+    const resized = await waitFor(`innerHeight === ${height}`);
     const control = await rect(last);
     const stack = await rect('#bottom-stack');
-    check(`${last} stays clear of the dock when the phone toolbar returns`,
-      resized && control.h >= 44 && control.y + control.h <= stack.y - 8, JSON.stringify({ resized, control, stack }));
+    check(`${last} stays clear of the dock after refresh when the phone toolbar returns`,
+      restored && resized && control.h >= 44 && control.y + control.h <= stack.y - 8, JSON.stringify({ restored, resized, control, stack }));
   }
 
   // --- desktop: two columns -----------------------------------------------------------------------------------------------
