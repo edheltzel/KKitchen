@@ -75,6 +75,21 @@ try {
   check('fresh checks never trigger a migration prompt', await waitFor(`location.pathname === '/' && !document.querySelector('[data-me]').disabled`));
   await go('/favorites/');
   check('the selected collection survives leaving Favorites', await waitFor(`document.querySelector('#list-try').getAttribute('aria-selected') === 'true' && document.querySelector('${card}') !== null`));
+
+  const timerRecipe = await worker.fetch('/api/recipes', {
+    method: 'POST', redirect: 'manual',
+    body: new URLSearchParams({ name: 'Timed toast', meal: 'breakfast', ingredients: 'Bread', method: 'Toast for 1 second. Rest for 10 seconds.' }),
+  });
+  assert.equal(timerRecipe.status, 303);
+  await go('/cook/timed-toast/#step-1');
+  await click('#timer-choices button');
+  assert.ok(await waitFor(`!!document.querySelector('#active-timers [role=alert]')`));
+  await click('#timer-choices button:last-child');
+  const quiet = `document.querySelector('#active-timers').innerText.includes("Time's up!") && !document.querySelector('#active-timers [role=alert]')`;
+  check('another timer does not repeat the expiry alert', await ev(quiet));
+  await go(detail);
+  await go('/cook/timed-toast/#step-1');
+  check('reopening Cook keeps expired timers quiet', await waitFor(quiet));
 } catch (error) {
   if (!h) throw error;
   h.check('household round trip', false, error.stack);

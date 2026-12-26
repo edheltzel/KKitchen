@@ -7,7 +7,7 @@ import { isValidId } from './ratings.ts';
 interface DayEntry {
   recipeId: string | null;
   at: number;
-  /** Multiple dishes from the old shared planner. Keep the full list read-only. */
+  /** Full ordered list for confirming changes to older multi-dish dinners. */
   legacy?: readonly string[];
 }
 /** Keyed by day, "YYYY-MM-DD". */

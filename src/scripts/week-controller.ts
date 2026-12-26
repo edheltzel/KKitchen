@@ -13,6 +13,7 @@ interface WeekUndo {
 interface PlanOptions {
   offerUndo?: boolean;
   expected?: string | null;
+  confirmedDishes?: readonly string[];
 }
 
 interface WeekView {
@@ -44,11 +45,14 @@ export function createWeekController({ store, days }: { store: WeekPlanStore; da
     },
   });
 
+  let refreshing: Promise<void> | undefined;
   const loadOp: Op = {
     kind: 'load',
     run: async () => {
-      pending = 'loading';
-      emit();
+      if (!data || queue.unavailable) {
+        pending = 'loading';
+        emit();
+      }
       const fresh = await store.load();
       if (note && data && dinnerOn(data, note.day) !== dinnerOn(fresh, note.day)) note = null;
       data = fresh;
@@ -59,7 +63,7 @@ export function createWeekController({ store, days }: { store: WeekPlanStore; da
     },
   };
 
-  function change(day: string, recipeId: string | null, { offerUndo, expected }: PlanOptions, reversing?: WeekUndo): Promise<void> {
+  function change(day: string, recipeId: string | null, { offerUndo, expected, confirmedDishes }: PlanOptions, reversing?: WeekUndo): Promise<void> {
     if (!days.includes(day)) throw new RangeError('That day is not in the calendar');
     let before: Plan | null = null;
     return queue.enqueue({
@@ -67,13 +71,17 @@ export function createWeekController({ store, days }: { store: WeekPlanStore; da
       run: async () => {
         if (!before) {
           if (!data || (reversing && undo !== reversing)) return;
-          if (data[day]?.legacy || (expected !== undefined && dinnerOn(data, day) !== expected)) {
+          const legacy = data[day]?.legacy;
+          const matches = confirmedDishes
+            ? legacy?.length === confirmedDishes.length && confirmedDishes.every((id, i) => legacy[i] === id)
+            : !legacy && (expected === undefined || dinnerOn(data, day) === expected);
+          if (!matches) {
             conflict = day;
             undo = null;
             note = null;
             return;
           }
-          if (dinnerOn(data, day) === recipeId) return;
+          if (!legacy && dinnerOn(data, day) === recipeId) return;
           before = data;
         }
         conflict = null;
@@ -86,11 +94,13 @@ export function createWeekController({ store, days }: { store: WeekPlanStore; da
         } catch (error) {
           if (!(error instanceof WeekConflict)) throw error;
           data = error.current;
-          conflict = day;
-          return;
+          if (data[day]?.legacy || dinnerOn(data, day) !== recipeId) {
+            conflict = day;
+            return;
+          }
         }
-        const previous = dinnerOn(before, day);
-        if (offerUndo) undo = { day, before: previous, after: recipeId };
+        const previous = confirmedDishes ? null : dinnerOn(before, day);
+        if (offerUndo && !confirmedDishes) undo = { day, before: previous, after: recipeId };
         if (recipeId && !reversing) {
           note = previous ? { kind: 'replaced', day, replaced: previous } : { kind: 'planned', day };
         }
@@ -106,13 +116,16 @@ export function createWeekController({ store, days }: { store: WeekPlanStore; da
     },
     init: () => queue.enqueue(loadOp),
     /** Reload from the store (page shown again). Does not paper over a failure. */
-    refresh: () => (queue.unavailable ? Promise.resolve() : queue.enqueue(loadOp)),
+    refresh: () => {
+      if (queue.unavailable) return Promise.resolve();
+      return refreshing ??= queue.enqueue(loadOp).finally(() => { refreshing = undefined; });
+    },
     retry: () => {
       conflict = null;
       return queue.retry(loadOp);
     },
     plan: (day: string, recipeId: string, options: PlanOptions = {}) => change(day, recipeId, options),
-    remove: (day: string) => change(day, null, { offerUndo: true }),
+    remove: (day: string, options: PlanOptions = {}) => change(day, null, { offerUndo: true, ...options }),
     undo: () => undo ? change(undo.day, undo.before, {}, undo) : Promise.resolve(),
     dismissUndo(): void {
       undo = null;

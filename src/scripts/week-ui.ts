@@ -9,9 +9,17 @@ type DinnerListener = (id: string | null) => void;
 let watchCalendar: ((update: DinnerListener) => void) | undefined;
 
 function onReturn(refresh: () => void): void {
-  addEventListener('pageshow', (event) => event.persisted && refresh());
-  addEventListener('focus', refresh);
-  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && refresh());
+  let frame = 0;
+  function schedule(): void {
+    if (frame || document.visibilityState !== 'visible') return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      refresh();
+    });
+  }
+  addEventListener('pageshow', (event) => event.persisted && schedule());
+  addEventListener('focus', schedule);
+  document.addEventListener('visibilitychange', schedule);
   if (local) addEventListener('storage', (event) => event.key === PLAN_KEY && refresh());
 }
 
@@ -43,9 +51,9 @@ export function mountWeek(days: WeekDay[], ids: ReadonlySet<string>) {
   retry.addEventListener('click', () => void controller.retry());
   controller.subscribe(() => {
     const { pending, unavailable, conflict } = controller.view();
-    banner.hidden = !pending && !unavailable && !conflict;
+    banner.hidden = pending !== 'saving' && !unavailable && !conflict;
     retry.hidden = !!pending;
-    if (pending) message.textContent = pending === 'saving' ? 'Saving dinner…' : 'Loading dinners…';
+    if (pending === 'saving') message.textContent = 'Saving dinner…';
     else if (unavailable) message.textContent = 'Week plan unavailable. Tap Retry to try again.';
     else if (conflict) {
       const date = days.find(({ key }) => key === conflict)!;

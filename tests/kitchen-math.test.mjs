@@ -6,10 +6,23 @@ test('adjust the amount and equivalent weights, not preparation, pan sizes or pa
   assert.equal(scaledIngredient('1 1/2 tsp of baking powder (7g)', 2), '3 tsp of baking powder (14g)');
   assert.equal(scaledIngredient('6 carrots, diced into 4 pieces each', 0.5), '3 carrots, diced into 4 pieces each');
   assert.equal(scaledIngredient('2½ cups flour', 0.5), '1 1/4 cups flour');
+  assert.equal(scaledIngredient('1-1/2 cups flour', 2), '3 cups flour');
+  assert.equal(scaledIngredient('1 (14.5 oz) can diced tomatoes', 2), '2 (14.5 oz) can diced tomatoes');
+  assert.equal(scaledIngredient('2 jars (8 oz) salsa', 2), '4 jars (8 oz) salsa');
   assert.equal(scaledIngredient('1–2 cloves', 2), '2–4 cloves');
   assert.equal(scaledIngredient('1/8 tsp of salt (1/2g)', 0.5), '1/16 tsp of salt (1/4g)');
   assert.equal(scaledIngredient('9-inch pan', 2), '9-inch pan');
   assert.equal(scaledIngredient('Salt to taste', 2), 'Salt to taste');
+});
+
+test('scale all measurements together or flag the original line', () => {
+  assert.equal(scaledIngredient('1 cup plus 2 tbsp flour', 2), '2 cup plus 4 tbsp flour');
+  assert.equal(scaledIngredient('2tbsp sugar', 2), '4tbsp sugar');
+  assert.equal(scaledIngredient('400g (1 cup)', 2), '800g (2 cup)');
+  assert.equal(scaledIngredient('1 cup + 1–2 tsp sugar', 2), '2 cup + 2–4 tsp sugar');
+  assert.equal(scaledIngredient('1 cup plus 2 scoops flour', 2), '1 cup plus 2 scoops flour (not adjusted)');
+  assert.equal(scaledIngredient('about 2 cups flour', 2), 'about 2 cups flour (not adjusted)');
+  assert.equal(scaledIngredient('about 2 cups flour', 1), 'about 2 cups flour');
 });
 
 test('give the cook both ends of a time range without suggesting temperatures or counts', () => {
@@ -17,5 +30,6 @@ test('give the cook both ends of a time range without suggesting temperatures or
   assert.deepEqual(stepTimers('Cook 3 pieces at 350°F for 15–18 minutes. Turn every 2 minutes.'), [900, 1080, 120]);
   assert.deepEqual(stepTimers('Heat for 20 to 25 minutes, then rest 30 seconds.'), [1200, 1500, 30]);
   assert.deepEqual(stepTimers('Cook 6-8 hours.'), [21600, 28800]);
+  assert.deepEqual(stepTimers('Simmer for 1-1/2 hours.'), [5400]);
   assert.deepEqual(stepTimers('Add 4 tablespoons salt.'), []);
 });

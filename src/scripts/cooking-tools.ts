@@ -87,10 +87,15 @@ export function cookingTools(root: HTMLElement) {
         const left = Math.ceil((end - Date.now()) / 1000);
         if (left <= 0) {
           if (cancel.textContent === 'Done') continue;
-          clock.setAttribute('role', 'alert');
+          const firstAlert = timers.get(name) !== 0;
+          if (firstAlert) {
+            timers.set(name, 0);
+            session.setItem(key, JSON.stringify([...timers]));
+            clock.setAttribute('role', 'alert');
+          }
           clock.textContent = `${name} · Time's up!`;
           cancel.textContent = 'Done';
-          navigator.vibrate?.([200, 100, 200]);
+          if (firstAlert) navigator.vibrate?.([200, 100, 200]);
         } else {
           running = true;
           const parts = [Math.floor(left / 60) % 60, left % 60].map(n => String(n).padStart(2, '0'));

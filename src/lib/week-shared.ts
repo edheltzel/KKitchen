@@ -49,11 +49,11 @@ export const createSharedWeek = (db: D1Database) => {
     },
 
     // `seen` is the list the device last read. It must still be what is stored, or the write is refused.
-    async set(day: string, meal: Meal, recipes: string[], seen: readonly string[]): Promise<Slot | MealConflict> {
+    async set(day: string, meal: Meal, recipes: string[], seen: readonly string[], resolveLegacy = false): Promise<Slot | MealConflict> {
       if (!isValidDay(day) || !MEALS.includes(meal) || !validRecipes(recipes) || !validRecipes(seen)) throw new TypeError('bad meal');
       if (meal === 'dinner') {
         if (recipes.length > 1) throw new TypeError('one dinner per day');
-        if (seen.length > 1) return { conflict: true, current: await read(day, meal) };
+        if (seen.length > 1 && !resolveLegacy) return { conflict: true, current: await read(day, meal) };
       }
       const week = mondayOf(day);
       const expected = [week, day, meal, JSON.stringify(seen)];

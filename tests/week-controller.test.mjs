@@ -25,6 +25,64 @@ function phone(backing = fakeStorage()) {
 }
 const dinner = (c, day) => dinnerOn(c.view().plan ?? {}, day);
 
+test('Tonight uses the last dish; only the full confirmed dinner can be reduced to it, without partial Undo', async () => {
+  const dishes = ['soup', 'roast'];
+  const posts = [];
+  const store = createWeekClient(days, async (_url, init) => {
+    if (!init.body) return Response.json({ dinners: { [THU]: dishes } });
+    const body = JSON.parse(init.body);
+    posts.push(body);
+    return Response.json(body);
+  });
+  const controller = createWeekController({ store, days });
+  await controller.init();
+  assert.equal(dinner(controller, THU), 'roast');
+  await controller.remove(THU);
+  await controller.remove(THU, { confirmedDishes: ['stew', 'roast'] });
+  assert.equal(controller.view().conflict, THU);
+  await controller.plan(THU, 'roast', { confirmedDishes: dishes, offerUndo: true });
+  assert.deepEqual(posts, [{ day: THU, meal: 'dinner', recipes: ['roast'], seen: dishes, resolveLegacy: true }]);
+  assert.equal(controller.view().plan[THU].legacy, undefined);
+  assert.equal(controller.view().undo, null);
+});
+
+test('return events share one silent refresh and a pending refresh cannot redirect a removal', async () => {
+  const { promise, resolve } = Promise.withResolvers();
+  let loads = 0;
+  const store = createWeekClient(days, async () => ++loads === 1 ? Response.json({ dinners: { [THU]: ['soup'] } }) : promise);
+  const controller = createWeekController({ store, days });
+  await controller.init();
+  const pending = [];
+  controller.subscribe(() => pending.push(controller.view().pending));
+  const returning = Promise.all([controller.refresh(), controller.refresh()]);
+  const removing = controller.remove(THU, { expected: 'soup' });
+  resolve(Response.json({ dinners: { [THU]: ['roast'] } }));
+  await returning;
+  await removing;
+  assert.equal(loads, 2);
+  assert.ok(pending.every(value => value === null));
+  assert.equal(dinner(controller, THU), 'roast');
+  assert.equal(controller.view().conflict, THU);
+});
+
+test('retry after a lost response recognizes the saved dinner and can undo it', async () => {
+  let posts = 0;
+  const store = createWeekClient(days, async (_url, init) => {
+    if (!init.body) return Response.json({ dinners: { [THU]: ['soup'] } });
+    if (++posts === 1) throw new Error('response lost');
+    if (posts === 2) return Response.json({ current: ['roast'] }, { status: 409 });
+    return Response.json(JSON.parse(init.body));
+  });
+  const controller = createWeekController({ store, days });
+  await controller.init();
+  await controller.plan(THU, 'roast', { offerUndo: true });
+  await controller.retry();
+  assert.equal(controller.view().conflict, null);
+  assert.deepEqual(controller.view().note, { kind: 'replaced', day: THU, replaced: 'soup' });
+  await controller.undo();
+  assert.equal(dinner(controller, THU), 'soup');
+});
+
 test('init loads the saved plan', async () => {
   const backing = fakeStorage();
   const a = phone(backing);

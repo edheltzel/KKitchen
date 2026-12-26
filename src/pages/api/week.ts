@@ -29,6 +29,7 @@ export const POST: APIRoute = async ({ request }) => {
       !('day' in body && isValidDay(body.day)) || !('meal' in body && isMeal(body.meal)) ||
       !('recipes' in body && validRecipes(body.recipes)) || !('seen' in body && validRecipes(body.seen)) ||
       (body.meal === 'dinner' && body.recipes.length > 1)) return badRequest();
-  const result = await createSharedWeek(env.DB).set(body.day, body.meal, body.recipes, body.seen);
+  const resolveLegacy = 'resolveLegacy' in body && body.resolveLegacy === true;
+  const result = await createSharedWeek(env.DB).set(body.day, body.meal, body.recipes, body.seen, resolveLegacy);
   return Response.json(result, { headers, status: 'conflict' in result ? 409 : 200 });
 };

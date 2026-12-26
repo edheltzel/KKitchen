@@ -54,7 +54,7 @@ export function mountPlanSheet({
       const { key, long, month, date } = week[i];
       const here = plan?.[key]?.recipeId;
       const legacy = plan?.[key]?.legacy;
-      button.disabled = !plan || !!pending || !!legacy;
+      button.disabled = !plan || !!pending;
       button.dataset.day = key;
       button.dataset.state = here === picking.id ? 'here' : here ? 'taken' : 'free';
       if (key === today) button.setAttribute('aria-current', 'date');
@@ -62,7 +62,7 @@ export function mountPlanSheet({
       button.querySelector('[data-role="day-label"]')!.textContent = `${long}, ${month} ${date}`;
       let status = 'Free';
       if (!plan || pending) status = 'Loading…';
-      else if (legacy) status = 'Multiple dishes · See Week';
+      else if (legacy) status = `Replace all ${legacy.length} dishes`;
       else if (here === picking.id) status = 'Planned here';
       else if (here) status = `Replaces ${nameOf(here)}`;
       button.querySelector('[data-role="day-status"]')!.textContent = key === today ? `${status} (today)` : status;
@@ -124,13 +124,18 @@ export function mountPlanSheet({
     if (!button || button.disabled || !picking || sheet.dataset.picked) return;
     const card = picking;
     const day = button.dataset.day!;
-    if (controller.view().plan?.[day]?.recipeId === card.id) return sheet.close();
+    const entry = controller.view().plan?.[day];
+    const confirmedDishes = entry?.legacy;
+    if (confirmedDishes) {
+      const date = button.querySelector('[data-role="day-label"]')!.textContent;
+      if (!confirm(`Replace ${confirmedDishes.map(nameOf).join(', ')} with only ${nameOf(card.id)} for ${date}? This cannot be undone.`)) return;
+    } else if (entry?.recipeId === card.id) return sheet.close();
     picking = null;
     for (const slot of slots) slot.disabled = true;
     button.querySelector('[data-role="day-status"]')!.textContent = 'Saving…';
-    await controller.plan(day, card.id, { offerUndo: true });
-    const { undo } = controller.view();
-    if (!undo || undo.day !== day || undo.after !== card.id) return;
+    await controller.plan(day, card.id, { offerUndo: true, expected: entry?.recipeId ?? null, confirmedDishes });
+    const { plan, conflict, unavailable } = controller.view();
+    if (unavailable || conflict || plan?.[day]?.legacy || plan?.[day]?.recipeId !== card.id) return;
     tap();
     flash(card);
     live.textContent = `${nameOf(card.id)} planned for ${button.querySelector('[data-role="day-label"]')!.textContent}.`;

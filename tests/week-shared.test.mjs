@@ -109,6 +109,9 @@ test('older multi-dish dinners survive edits, even with a stale migration token'
   }
   await assert.rejects(week.set(day, 'dinner', dishes, []), TypeError);
   assert.deepEqual(await week.dinners(day, day), { [day]: dishes });
+  assert.deepEqual(await week.set(day, 'dinner', [], [...dishes].reverse(), true), { conflict: true, current: dishes });
+  assert.deepEqual((await week.set(day, 'dinner', [], dishes, true)).recipes, []);
+  assert.deepEqual(await week.dinners(day, day), {});
 });
 
 test('failed item insertion rolls back the whole replacement and can be retried', async (t) => {

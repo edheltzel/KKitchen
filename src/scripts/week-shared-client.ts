@@ -4,7 +4,7 @@ import { WeekConflict, WeekPlanUnavailableError, type WeekPlanStore } from './we
 
 function entry(recipes: unknown): Plan[string] {
   if (!validRecipes(recipes)) throw new WeekPlanUnavailableError();
-  const recipeId = recipes[0] ?? null;
+  const recipeId = recipes.at(-1) ?? null;
   return recipes.length > 1 ? { recipeId, at: 0, legacy: recipes } : { recipeId, at: 0 };
 }
 
@@ -22,12 +22,12 @@ export const createWeekClient = (days: readonly string[], fetchImpl: typeof fetc
   },
   async set(day, recipeId, before) {
     const previous = dinnerOn(before, day);
-    const seen = previous ? [previous] : [];
+    const seen = before[day]?.legacy ?? (previous ? [previous] : []);
     const recipes = recipeId ? [recipeId] : [];
     const response = await fetchImpl('/api/week', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ day, meal: 'dinner', recipes, seen }),
+      body: JSON.stringify({ day, meal: 'dinner', recipes, seen, resolveLegacy: seen.length > 1 || undefined }),
       signal: AbortSignal.timeout(15000),
     });
     if (!response.ok && response.status !== 409) throw new WeekPlanUnavailableError();

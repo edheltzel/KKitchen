@@ -135,10 +135,10 @@ function emptyCell(day: WeekDay, disabled: boolean): HTMLElement {
   return add;
 }
 
-function legacyCell(ids: readonly string[]): HTMLElement {
+function legacyCell(day: WeekDay, ids: readonly string[], disabled: boolean): HTMLElement {
   const list = el('div', 'flex flex-col gap-2 rounded-box bg-base-200 p-3');
   const hint = el('p', 'text-[13px] text-kk-muted');
-  hint.textContent = 'Older plan with multiple dishes. Read only.';
+  hint.textContent = 'Older plan with multiple dishes.';
   list.append(hint);
   for (const id of ids) {
     const link = el('a', 'font-bold text-kk-accent wrap-anywhere');
@@ -146,6 +146,15 @@ function legacyCell(ids: readonly string[]): HTMLElement {
     if (recipes.has(id)) link.href = recipeHref(id);
     list.append(link);
   }
+  const clear = el('button', 'btn btn-outline', 'clear');
+  clear.type = 'button';
+  clear.disabled = disabled;
+  clear.textContent = 'Clear all dishes';
+  clear.addEventListener('click', () => {
+    if (!confirm(`Clear all ${ids.length} dishes for ${day.long}, ${day.month} ${day.date}? This cannot be undone.`)) return;
+    void controller.remove(day.key, { confirmedDishes: ids }).then(() => refocus(day.key));
+  });
+  list.append(clear);
   return list;
 }
 
@@ -170,7 +179,7 @@ function render(): void {
     const sig = `${legacy?.join(',') ?? planned}|${dayNote ?? ''}|${disabled}`;
     if (cell.dataset.sig === sig) continue;
     cell.dataset.sig = sig;
-    if (legacy) cell.replaceChildren(legacyCell(legacy));
+    if (legacy) cell.replaceChildren(legacyCell(day, legacy, disabled));
     else if (planned && recipes.has(planned)) cell.replaceChildren(dinnerCell(day, planned, dayNote, disabled));
     else cell.replaceChildren(emptyCell(day, disabled));
   }
@@ -209,7 +218,7 @@ $('#week-list').addEventListener('click', (event) => {
   if (target.dataset.role === 'add' || target.dataset.role === 'change') openSheet(day);
   if (target.dataset.role === 'remove' || target.dataset.role === 'reveal') {
     tap();
-    void controller.remove(day.key).then(() => refocus(day.key));
+    void controller.remove(day.key, { expected: lastPlan?.[day.key]?.recipeId ?? null }).then(() => refocus(day.key));
   }
 });
 
@@ -279,7 +288,7 @@ function endDrag(event: PointerEvent): void {
   if (-current.offset > current.width * LONG) {
     settle(current.swipe, 'closed');
     tap();
-    void controller.remove(day);
+    void controller.remove(day, { expected: lastPlan?.[day]?.recipeId ?? null });
   } else settle(current.swipe, -current.offset > REVEAL / 2 ? 'open' : 'closed');
 }
 list.addEventListener('pointerup', endDrag);
