@@ -27,6 +27,7 @@ test('adjust the amount and equivalent weights, not preparation, pan sizes or pa
 test('dimensions, package sizes and preparation alternatives stay fixed', () => {
   for (const description of [
     '9-inch pie crust', 'pork chops, 1-inch thick', 'lb beef, cut in 1-inch cubes',
+    'unbaked 9-inch pie crust', 'large 10-inch tortillas', 'lb chicken, chopped into 1-inch pieces', 'boneless 1-inch-thick pork chops',
     'lb steak, sliced 1/4 inch thick', 'baguette, cut into about 12 slices',
     '(8 oz) blocks cream cheese', '(6 oz) salmon fillets', 'cup whole or 2% milk',
     'lb 80/20 or 85/15 ground beef', 'onion, cut into 6 or 8 wedges',
