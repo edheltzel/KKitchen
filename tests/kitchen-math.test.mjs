@@ -24,6 +24,15 @@ test('adjust the amount and equivalent weights, not preparation, pan sizes or pa
   assert.equal(scaledIngredient('Salt to taste', 2), 'Salt to taste');
 });
 
+test('dimensions, package sizes and preparation alternatives stay fixed', () => {
+  for (const description of [
+    '9-inch pie crust', 'pork chops, 1-inch thick', 'lb beef, cut in 1-inch cubes',
+    'lb steak, sliced 1/4 inch thick', 'baguette, cut into about 12 slices',
+    '(8 oz) blocks cream cheese', '(6 oz) salmon fillets', 'cup whole or 2% milk',
+    'lb 80/20 or 85/15 ground beef', 'onion, cut into 6 or 8 wedges',
+  ]) assert.equal(scaledIngredient(`2 ${description}`, 2), `4 ${description}`);
+});
+
 test('ambiguous totals and secondary ingredients never produce partially scaled amounts', () => {
   for (const line of [
     '2 large eggs (100g)', '2 sticks (1 cup) butter', '2 sticks butter (1 cup)',

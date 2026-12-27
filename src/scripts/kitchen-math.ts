@@ -5,7 +5,10 @@ const quantities = new RegExp(range, 'gi');
 const measure = /^\s*(?:g|kg|mg|ml|l|fl\s*oz|oz|lbs?|grams?|kilograms?|ounces?|pounds?|cups?|tbsps?|tsps?|tablespoons?|teaspoons?|pints?|quarts?|liters?|litres?)\b/i;
 const packageName = /^(?:(?:large|small|medium)\s+)?(?:cans?|tins?|jars?|packages?|pkgs?|packets?|packs?|bags?|box(?:es)?|bottles?|cartons?|containers?|tubs?)\b/i;
 const singleItem = /^(?:(?:large|small|medium)\s+)?(?:block|stick|head|envelope)\b/i;
-const preparation = /\b(?:cut|diced|sliced|divided)\s+into\s*$/i;
+const preparation = /\b(?:cut|diced|sliced|divided)\s+(?:in(?:to)?\s+)?(?:about\s+)?$/i;
+const pieceCount = /^\s*(?:pieces?|slices?|parts?|chunks?|wedges?|cubes?)\b/i;
+const alternativeCount = new RegExp(`^\\s+or\\s+${range}${pieceCount.source.slice(1)}`, 'i');
+const previousCount = new RegExp(`${range}\\s+or\\s*$`, 'i');
 
 function quantityValue(text: string) {
   const glyph = fractions[text.at(-1)!];
@@ -43,14 +46,16 @@ export function scaledIngredient(line: string, ratio: number): string {
     if (!end) {
       if (/^-inch\b/i.test(after)) return line;
       if (before.trim() || (!unit && /^\S/.test(after))) return unchanged;
-    } else if (/(?:\bplus|\band|\bor|\+)\s*$/i.test(before)) {
-      if (!unit) return unchanged;
     } else if (/^\s*%/.test(after) ||
       (/^\d{2}\/\d{1,2}$/.test(original) && original.split('/').map(Number).reduce((a, b) => a + b) === 100)) {
       continue;
-    } else if (/^[-\s]+inch(?:es)?\b/i.test(after) && (preparation.test(before) || /\(\s*$/.test(before))) {
+    } else if ((preparation.test(before) && (pieceCount.test(after) || alternativeCount.test(after))) ||
+      (pieceCount.test(after) && previousCount.test(before) && preparation.test(before.replace(previousCount, '')))) {
       continue;
-    } else if (preparation.test(before) && /^\s*(?:pieces?|slices?|parts?|chunks?|wedges?|cubes?)\b/i.test(after)) {
+    } else if (/(?:\bplus|\band|\bor|\+)\s*$/i.test(before)) {
+      if (!unit) return unchanged;
+    } else if (/^-inch\b/i.test(after) || /^\s+inch(?:es)?\s+(?:thick|wide|long|deep)\b/i.test(after) ||
+      (/^\s+inch(?:es)?\b/i.test(after) && (preparation.test(before) || /\(\s*$/.test(before)))) {
       continue;
     } else if (/\(\s*$/.test(before)) {
       if (!unit) return unchanged;
@@ -60,6 +65,7 @@ export function scaledIngredient(line: string, ratio: number): string {
         const prefix = before.trim().slice(0, -1).trim();
         const suffix = after.slice(unit.length + closing[0].length);
         const single = line.slice(0, end).trim() === '1';
+        if (!prefix && /^\w/.test(suffix)) continue;
         if (packageName.exec(prefix)?.[0] === prefix || (single && singleItem.exec(prefix)?.[0] === prefix)) continue;
         if (/^(?:large|small|medium)?$/i.test(prefix) && (packageName.test(suffix) || (single && singleItem.test(suffix)))) continue;
         return unchanged;
