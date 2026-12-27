@@ -30,7 +30,7 @@ test('the day picker lists Monday to Sunday as buttons with a status line each',
 
 test('the Recipes page has its own Week plan banner, hidden, in the slot above the tab bar', () => {
   const stack = home.match(/<div id="bottom-stack"[\s\S]*$/)?.[0] ?? '';
-  assert.match(stack, /<div[^>]*id="week-unavailable"[^>]*role="alert"[^>]*hidden[^>]*>[\s\S]*Week plan unavailable\. Your changes will save when you tap Retry\.[\s\S]*id="week-retry"/);
+  assert.match(stack, /<div[^>]*id="week-unavailable"[^>]*role="alert"[^>]*hidden[^>]*>[\s\S]*Week plan unavailable\.[\s\S]*id="week-retry"/);
   assert.ok(stack.indexOf('id="week-unavailable"') < stack.indexOf('<nav'));
   assert.match(home, /<p[^>]*id="plan-live"[^>]*aria-live="polite"/);
 });

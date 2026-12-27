@@ -197,5 +197,5 @@ export const recipeMeta = (recipe: ExampleRecipe): string =>
     ...(recipe.prep > 0 ? [`Prep ${formatMinutes(recipe.prep)}`] : []),
     recipe.cook > 0 ? `Cook ${formatMinutes(recipe.cook)}` : 'No cooking',
     ...(recipe.wait ? [`Plus\u00a0${glue(recipe.wait)}`] : []),
-    `Serves ${recipe.serves}`,
+    ...(recipe.serves > 0 ? [`Serves ${recipe.serves}`] : []),
   ].join(' · ');

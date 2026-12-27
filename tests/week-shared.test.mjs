@@ -1,61 +1,50 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
 import { createSharedWeek } from '../src/lib/week-shared.ts';
 
-// The statements the shared week runs, against an in-memory table. Enough to prove the rules, not the SQL.
-const fakeDb = () => {
-  const rows = [];
-  const seen = new Map();
-  const key = (day, meal) => `${day}/${meal}`;
+// Exercise the same ordered rows, foreign keys and transactional SQL as D1.
+function database(t) {
+  const sql = new DatabaseSync(':memory:');
+  t.after(() => sql.close());
+  sql.exec(readFileSync(new URL('../db/schema.sql', import.meta.url), 'utf8'));
   return {
-    rows,
-    prepare(sql) {
+    sql,
+    prepare(query) {
+      const statement = sql.prepare(query);
       return {
         bind(...args) {
           return {
-            async all() {
-              const [day, meal] = args;
-              return { results: rows.filter((row) => row.day === day && row.meal === meal).sort((a, b) => a.position - b.position) };
-            },
-            async run() {
-              if (sql.startsWith('DELETE')) {
-                for (let i = rows.length - 1; i >= 0; i -= 1) if (rows[i].day === args[0] && rows[i].meal === args[1]) rows.splice(i, 1);
-                return { meta: { changes: 1 } };
-              }
-              if (sql.startsWith('UPDATE meal_slots')) {
-                const [next, day, meal, previous] = args;
-                const changed = seen.get(key(day, meal)) === previous;
-                if (changed) seen.set(key(day, meal), next);
-                return { meta: { changes: changed ? 1 : 0 } };
-              }
-              if (sql.startsWith('INSERT INTO meal_slots')) {
-                const [week, day, meal, next] = args;
-                if (seen.has(key(day, meal))) return { meta: { changes: 0 } };
-                seen.set(key(day, meal), next);
-                return { meta: { changes: 1 } };
-              }
-              if (sql.startsWith('INSERT INTO slot_items')) {
-                const [week, day, meal, position, recipeId] = args;
-                rows.push({ week, day, meal, position, recipe_id: recipeId });
-              }
-              return { meta: { changes: 1 } };
-            },
+            all: () => ({ results: statement.all(...args) }),
+            run: () => ({ meta: statement.run(...args) }),
           };
         },
       };
     },
+    async batch(statements) {
+      sql.exec('BEGIN');
+      try {
+        const results = statements.map((statement) => statement.run());
+        sql.exec('COMMIT');
+        return results;
+      } catch (error) {
+        sql.exec('ROLLBACK');
+        throw error;
+      }
+    },
   };
-};
+}
 
-test('adding a recipe to an empty dinner writes it', async () => {
-  const week = createSharedWeek(fakeDb());
+test('adding a recipe to an empty dinner writes it', async (t) => {
+  const week = createSharedWeek(database(t));
   const saved = await week.set('2026-11-16', 'dinner', ['roast'], []);
   assert.deepEqual(saved.recipes, ['roast']);
   assert.equal(saved.week, '2026-11-16');
 });
 
-test('a write that last saw a different list is refused and changes nothing', async () => {
-  const week = createSharedWeek(fakeDb());
+test('a write that last saw a different list is refused and changes nothing', async (t) => {
+  const week = createSharedWeek(database(t));
   await week.set('2026-11-16', 'dinner', ['roast'], []);
   const result = await week.set('2026-11-16', 'dinner', ['soup'], []);
   assert.equal(result.conflict, true);
@@ -63,15 +52,15 @@ test('a write that last saw a different list is refused and changes nothing', as
   assert.deepEqual((await week.get('2026-11-16', 'dinner')).recipes, ['roast']);
 });
 
-test('a replace that confirms the current list overwrites it', async () => {
-  const week = createSharedWeek(fakeDb());
+test('a replace that confirms the current list overwrites it', async (t) => {
+  const week = createSharedWeek(database(t));
   await week.set('2026-11-16', 'dinner', ['roast'], []);
   const saved = await week.set('2026-11-16', 'dinner', ['soup'], ['roast']);
   assert.deepEqual(saved.recipes, ['soup']);
 });
 
-test('two dinners added at the same moment cannot both win', async () => {
-  const week = createSharedWeek(fakeDb());
+test('two dinners added at the same moment cannot both win', async (t) => {
+  const week = createSharedWeek(database(t));
   const [first, second] = await Promise.all([
     week.set('2026-11-16', 'dinner', ['roast'], []),
     week.set('2026-11-16', 'dinner', ['soup'], []),
@@ -81,10 +70,58 @@ test('two dinners added at the same moment cannot both win', async () => {
   assert.deepEqual((await week.get('2026-11-16', 'dinner')).recipes, saved[0].recipes);
 });
 
-test('a meal from an older week is still there', async () => {
-  const week = createSharedWeek(fakeDb());
+test('a meal from an older week is still there', async (t) => {
+  const week = createSharedWeek(database(t));
   await week.set('2026-10-05', 'breakfast', ['oats', 'eggs'], []);
   const slot = await week.get('2026-10-05', 'breakfast');
   assert.equal(slot.week, '2026-10-05');
   assert.deepEqual(slot.recipes, ['oats', 'eggs']);
+});
+
+test('repeats survive replacement, removal and Undo on a different date', async (t) => {
+  const week = createSharedWeek(database(t));
+  const sunday = '2026-11-22';
+  const monday = '2026-11-23';
+  const first = await week.set(sunday, 'dinner', ['soup'], []);
+  assert.equal(first.week, '2026-11-16');
+  await week.set(monday, 'dinner', ['soup'], []);
+  await week.set(sunday, 'dinner', ['roast'], ['soup']);
+  await week.set(sunday, 'dinner', [], ['roast']);
+  assert.deepEqual(await week.dinners(sunday, monday), { [monday]: ['soup'] });
+  await week.set(sunday, 'dinner', ['roast'], []);
+  assert.deepEqual(await week.dinners(sunday, monday), { [sunday]: ['roast'], [monday]: ['soup'] });
+  assert.deepEqual(await week.dinners(monday, monday), { [monday]: ['soup'] });
+});
+
+test('older multi-dish dinners survive edits, even with a stale migration token', async (t) => {
+  const db = database(t);
+  const week = createSharedWeek(db);
+  const day = '2026-11-16';
+  db.sql.exec(`
+    INSERT INTO weeks VALUES ('2026-11-16');
+    INSERT INTO meal_slots (week, day, meal) VALUES ('2026-11-16','2026-11-16','dinner');
+    INSERT INTO slot_items VALUES
+      ('2026-11-16','2026-11-16','dinner',1,'slow-cooker-roast'),
+      ('2026-11-16','2026-11-16','dinner',0,'fried-chicken');`);
+  const dishes = ['fried-chicken', 'slow-cooker-roast'];
+  for (const seen of [[], ['fried-chicken'], dishes]) {
+    assert.deepEqual(await week.set(day, 'dinner', [], seen), { conflict: true, current: dishes });
+  }
+  await assert.rejects(week.set(day, 'dinner', dishes, []), TypeError);
+  assert.deepEqual(await week.dinners(day, day), { [day]: dishes });
+  assert.deepEqual(await week.set(day, 'dinner', [], [...dishes].reverse(), true), { conflict: true, current: dishes });
+  assert.deepEqual((await week.set(day, 'dinner', [], dishes, true)).recipes, []);
+  assert.deepEqual(await week.dinners(day, day), {});
+});
+
+test('failed item insertion rolls back the whole replacement and can be retried', async (t) => {
+  const db = database(t);
+  const week = createSharedWeek(db);
+  const day = '2026-11-16';
+  await week.set(day, 'dinner', ['soup'], []);
+  db.sql.exec(`CREATE TRIGGER fail BEFORE INSERT ON slot_items BEGIN SELECT RAISE(ABORT, 'write failed'); END`);
+  await assert.rejects(week.set(day, 'dinner', ['roast'], ['soup']), /write failed/);
+  assert.deepEqual((await week.get(day, 'dinner')).recipes, ['soup']);
+  db.sql.exec('DROP TRIGGER fail');
+  assert.deepEqual((await week.set(day, 'dinner', ['roast'], ['soup'])).recipes, ['roast']);
 });

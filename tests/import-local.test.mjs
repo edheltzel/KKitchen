@@ -42,9 +42,19 @@ test('a phone with nothing saved offers nothing', () => {
   assert.equal(localCopy(memory({})), null);
 });
 
-test('a plan made from a card is never offered as a leftover, even before the phone has imported', () => {
+test('an older phone-only plan is offered once, even after the previous migration', () => {
   const storage = memory({});
   storage.setItem(weekPlanKey(storage), JSON.stringify({ v: 1, entries: { '2026-11-16': { recipeId: 'roast', at: 1 } } }));
   assert.equal(storage.getItem('kk:week'), null);
+  storage.setItem('kk:imported', '1');
+  assert.deepEqual(localCopy(storage).dinners, [{ day: '2026-11-16', recipeId: 'roast' }]);
+  markImported(storage);
+  assert.equal(localCopy(storage), null);
+});
+
+test('a cook-only tick after the first migration can still be copied once', () => {
+  const storage = memory({ 'kk:imported': '1', 'kk:ticks': JSON.stringify({ ticks: { soup: ['onion'] } }) });
+  assert.deepEqual(localCopy(storage), { ratings: [], dinners: [], ticks: [{ recipeId: 'soup', itemId: 'onion' }] });
+  markImported(storage);
   assert.equal(localCopy(storage), null);
 });

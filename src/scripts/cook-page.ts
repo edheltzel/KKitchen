@@ -4,13 +4,13 @@ import { tickBoxClass, tickRowClass } from '../lib/ui';
 import { createSession } from './browse-state';
 import { back, encode, next, parse, segments, stepCount, type CookState } from './cook-machine';
 import { exitAction } from './cook-exit';
-import { createTicksController } from './ticks-controller';
-import { TICKS_KEY, createTicksStore } from './ticks-store';
+import { checklist } from './checklist';
 import { mountRatings } from './ratings-ui';
 import { mountUndoSlot } from './undo-mount';
-import { pageSession, phoneStorage } from './phone-storage';
+import { pageSession } from './phone-storage';
 import { INTERACTIVE, tapDecision } from './tap-zones';
 import { browserWakeApi, createWakeLock, type WakeStatus } from './wake-lock';
+import { cookingTools, servingSize } from './cooking-tools';
 
 const $ = <T extends HTMLElement>(selector: string): T => document.querySelector<T>(selector)!;
 const article = $('#cook');
@@ -23,12 +23,10 @@ const { controller: ratings } = mountRatings({ root: article, cards: [article], 
 void ratings.init();
 
 const gatherBoxes = [...document.querySelectorAll<HTMLInputElement>('input[data-item]')];
-const ticks = createTicksController({
-  store: createTicksStore({ storage: phoneStorage() }),
-  recipeId,
-  itemIds: gatherBoxes.map((box) => box.dataset.item!),
-  slot,
-});
+const ticks = checklist(recipeId, gatherBoxes, slot);
+const portion = servingSize(article, gatherBoxes);
+const showTimers = cookingTools(article);
+const positionKey = `kk:step:${document.documentElement.dataset.person}:${recipeId}`;
 
 const DISMISS_KEY = 'kk:wake-banner-dismissed';
 const wakeStatus = $('#wake-status');
@@ -67,7 +65,7 @@ function renderUseNow(ids: readonly string[]): void {
       box.checked = ticks.view().checked.has(id);
       box.addEventListener('change', () => ticks.toggle(id));
       const text = document.createElement('span');
-      text.textContent = data.items[id] ?? '';
+      text.textContent = portion(data.items[id] ?? '');
       label.append(box, text);
       li.append(label);
       return li;
@@ -100,8 +98,12 @@ function render(): void {
     const step = data.steps[state.index];
     $('#step-heading').textContent = stepCount(state, total);
     $('#step-text').textContent = step.text;
+    sessionStore.setItem(positionKey, String(state.index + 1));
+    showTimers(step.text, state.index + 1);
     renderUseNow(step.uses);
     $('#next').firstChild!.textContent = state.index + 1 < total ? 'Next step ' : 'Finish ';
+  } else if (state.phase === 'done') {
+    sessionStore.removeItem(positionKey);
   }
   renderTicks();
 }
@@ -158,17 +160,15 @@ exit.addEventListener('click', (event) => {
 const session = createSession(sessionStore);
 $<HTMLAnchorElement>('#back-to-recipes').href = session.recipesHref();
 
-addEventListener('storage', (event) => event.key === TICKS_KEY && ticks.refresh());
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') {
-    ticks.refresh();
     void wake.onVisible();
   }
 });
 addEventListener('pagehide', () => void wake.release());
 addEventListener('pageshow', (event) => {
   if (event.persisted) {
-    ticks.refresh();
+    if (state.phase === 'step') renderUseNow(data.steps[state.index].uses);
     void ratings.refresh();
     if (state.phase !== 'done') void wake.acquire();
   }
@@ -177,8 +177,6 @@ addEventListener('hashchange', () => {
   state = parse(location.hash, total);
   render();
 });
-$('#ticks-retry').addEventListener('click', () => ticks.retry());
-for (const box of gatherBoxes) box.addEventListener('change', () => ticks.toggle(box.dataset.item!));
 ticks.subscribe(renderTicks);
 ticks.init();
 render();

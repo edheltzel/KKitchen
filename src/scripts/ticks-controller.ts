@@ -22,7 +22,8 @@ export function createTicksController({ store, recipeId, itemIds, slot }: TicksC
   const known = new Set(itemIds);
   let checked = new Set<string>();
   let unavailable = false;
-  let loaded = false; // false until the saved checks were read once
+  const pending = new Map<string, boolean>();
+  let resetPending = false;
   const listeners = new Set<() => void>();
   const changed = () => listeners.forEach((fn) => fn());
   const mine = (ids: readonly string[]) => new Set(ids.filter((id) => known.has(id)));
@@ -48,7 +49,6 @@ export function createTicksController({ store, recipeId, itemIds, slot }: TicksC
     init(): void {
       try {
         checked = mine(store.read(recipeId));
-        loaded = true;
         unavailable = false;
       } catch (error) {
         if (!(error instanceof TicksUnavailableError)) throw error;
@@ -66,8 +66,8 @@ export function createTicksController({ store, recipeId, itemIds, slot }: TicksC
       const on = !checked.has(itemId);
       if (on) checked.add(itemId);
       else checked.delete(itemId);
-      if (unavailable) return changed(); // already known to be unsaved: Retry saves the whole screen
-      attempt(() => store.set(recipeId, itemId, on));
+      if (!unavailable) attempt(() => store.set(recipeId, itemId, on));
+      if (unavailable) pending.set(itemId, on);
       changed();
     },
     /** Untick everything and offer Undo. Returns false when nothing was ticked. */
@@ -75,28 +75,42 @@ export function createTicksController({ store, recipeId, itemIds, slot }: TicksC
       if (checked.size === 0) return false;
       const before = [...checked];
       checked = new Set();
+      const previous = new Map(pending);
+      const alreadyReset = resetPending;
       if (!unavailable) attempt(() => void store.clear(recipeId));
+      if (unavailable) {
+        resetPending = true;
+        pending.clear();
+      }
       changed();
       slot.offer({
         text,
         run: () => {
           before.forEach((id) => checked.add(id));
+          if (resetPending && !alreadyReset) {
+            resetPending = false;
+            for (const [id, on] of previous) if (!pending.has(id)) pending.set(id, on);
+          }
           if (!unavailable) attempt(() => store.add(recipeId, before));
+          if (unavailable) before.forEach(id => pending.set(id, true));
           changed();
         },
         drop: () => {},
       });
       return true;
     },
-    /** Save what is on screen (and, if the saved checks were never read, keep those too). */
+    /** Replay only local edits so other devices' checks survive a retry. */
     retry(): void {
       attempt(() => {
-        if (!loaded) {
-          store.read(recipeId).forEach((id) => known.has(id) && checked.add(id));
-          loaded = true;
+        if (resetPending) {
+          store.clear(recipeId);
+          resetPending = false;
         }
-        store.clear(recipeId);
-        return store.add(recipeId, [...checked]);
+        for (const [id, on] of pending) {
+          store.set(recipeId, id, on);
+          pending.delete(id);
+        }
+        return store.read(recipeId);
       });
       changed();
     },

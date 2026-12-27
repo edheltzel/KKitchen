@@ -7,6 +7,11 @@ export const prerender = true;
 <dialog id="plan-sheet" class="modal modal-bottom" aria-labelledby="plan-title">
   <div class="modal-box mx-auto max-w-md rounded-t-3xl bg-base-100 p-0">
     <h2 id="plan-title" class="px-5 pt-4 text-xl font-extrabold">Plan a dinner</h2>
+    <div class="mt-2 flex items-center justify-between gap-2 px-5">
+      <button type="button" id="plan-this" class="btn min-h-11 rounded-full px-3" aria-pressed="true">This week</button>
+      <button type="button" id="plan-next" class="btn btn-ghost min-h-11 rounded-full px-3 text-kk-accent" aria-pressed="false">Next week</button>
+    </div>
+    <p id="plan-range" class="mt-2 px-5 text-[13px] font-semibold tabular-nums text-kk-muted" aria-live="polite"></p>
     <ul class="mt-2 flex flex-col gap-1 px-3">
       {days.map((day, i) => (
         <li>

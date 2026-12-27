@@ -61,3 +61,6 @@ x 2026-12-13 2026-12-13 Keep Original recipe and Rating as clear of the dock aft
 x 2026-12-13 2026-12-13 Show original creator above Ratings on recipe detail +kriskitchen report:.empryo/tmp/kk-creator/Ed.png status:done
 x 2026-12-14 2026-12-14 Replace the K favicon with the tomato logo +kriskitchen status:done branch:mito/gluten-free-filter pr:https://github.com/edheltzel/KKitchen/pull/28
 x 2026-12-14 2026-12-14 Gluten-free filter includes recipes with gluten-free language (isGlutenFree in src/lib/gluten-free.ts, read time only) +kriskitchen status:done branch:mito/gluten-free-filter pr:https://github.com/edheltzel/KKitchen/pull/28
+x 2026-12-26 2026-12-26 Implement all five household UX phases: shared dinners, editor, browsing, cooking, polish +kriskitchen branch:feat/kitchen-ux report:e2e/kitchen-ux.e2e.mjs status:done
+x 2026-12-26 2026-12-26 Resolve ambiguous package weights and secondary quantities before publishing kitchen UX branch:feat/kitchen-ux review:1851 +kriskitchen report:tests/kitchen-math.test.mjs status:done
+x 2026-12-26 2026-12-26 Keep preparation sizes fixed and flag ambiguous ingredients +kriskitchen review:1867 report:tests/kitchen-math.test.mjs status:done

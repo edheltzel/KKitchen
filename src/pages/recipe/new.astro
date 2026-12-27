@@ -22,26 +22,30 @@ const drafts = env.RECIPES
     </a>
   </div>
   <h1 class="mt-1 text-3xl font-extrabold tracking-tight">New recipe</h1>
-  <form id="quick-link" method="post" action="/api/recipes" class="mt-4 grid gap-3">
-    <input type="hidden" name="linkOnly" value="1" />
-    <RecipeSource quick />
-    <button class="btn btn-primary h-12 rounded-full"><span class="loading loading-spinner loading-sm hidden in-data-[saving=on]:inline-block" aria-hidden="true"></span>Save link</button>
-  </form>
+  <details name="entry" id="link" class="mt-4" open>
+    <summary class="min-h-11 cursor-pointer py-2 text-xl font-extrabold">Save a link</summary>
+    <form id="quick-link" method="post" action="/api/recipes" autocomplete="off" class="mt-2 grid gap-3">
+      <input type="hidden" name="linkOnly" value="1" />
+      <RecipeSource quick />
+      <button type="submit" class="btn btn-primary h-12 rounded-full">Save link</button>
+    </form>
+  </details>
   {drafts.length > 0 && (
-    <section id="drafts" aria-labelledby="drafts-title" class="mt-4">
-      <h2 id="drafts-title" class="text-xl font-extrabold">Drafts</h2>
+    <details name="entry" id="drafts" class="mt-2">
+      <summary class="min-h-11 cursor-pointer py-2 text-xl font-extrabold">Continue a draft ({drafts.length})</summary>
       <ul class="mt-2 grid gap-2">
         {drafts.map((draft) => (
-          <li class="grid gap-1"><a href={`/recipe/edit/${draft.id}/`} class="btn btn-outline h-12 min-h-11 w-full justify-between rounded-full">{draft.name}<span class="text-kk-muted">Continue</span></a>
+          <li class="grid min-w-0 gap-1"><a href={`/recipe/edit/${draft.id}/`} class="btn btn-outline h-auto min-h-11 w-full justify-between rounded-box py-2"><span class="min-w-0 flex-1 wrap-anywhere text-left">{draft.name}</span><span class="text-kk-muted">Continue</span></a>
             {draft.source && <a href={draft.source} target="_blank" rel="noopener noreferrer" class="kk-source" aria-label={`Open link for ${draft.name}`}>Open link ↗</a>}
           </li>
         ))}
       </ul>
-    </section>
+    </details>
   )}
-  <h2 class="mt-6 text-xl font-extrabold">Write a recipe</h2>
-  <div class="kk-form-layout mt-4 lg:grid lg:grid-cols-2 lg:gap-8">
-  <form method="post" action="/api/recipes" enctype="multipart/form-data" class="kk-form grid gap-4">
+  <details name="entry" id="write" class="mt-2">
+  <summary class="min-h-11 cursor-pointer py-2 text-xl font-extrabold">Write a recipe<span data-resume class="text-[13px] text-kk-accent" hidden> · Resume</span></summary>
+  <div class="kk-form-layout mt-2 lg:grid lg:grid-cols-2 lg:gap-8">
+  <form id="write-recipe" method="post" action="/api/recipes" enctype="multipart/form-data" autocomplete="off" class="kk-form grid min-w-0 gap-4">
     <label class="grid gap-1">
       <span class="text-[13px] font-bold">Name</span>
       <input name="name" required class="input input-bordered h-12 w-full" />
@@ -59,41 +63,58 @@ const drafts = env.RECIPES
         <input name="minutes" type="number" min="0" value="30" class="input input-bordered h-12 w-full" />
       </label>
     </div>
+    <label class="grid min-w-0 gap-1">
+      <span class="text-[13px] font-bold">Servings, optional</span>
+      <input name="serves" type="number" min="1" max="1000" step="1" class="input input-bordered h-12 w-full" />
+    </label>
+    <a class="kk-skip" href="#save-recipe">Skip to save options</a>
     <label class="grid gap-1">
       <span class="text-[13px] font-bold">Ingredients, one per line</span>
       <textarea name="ingredients" required rows="4" class="textarea textarea-bordered field-sizing-content w-full sm:min-h-32"></textarea>
     </label>
     <section aria-labelledby="new-method" class="grid min-w-0 gap-2">
       <h2 id="new-method" class="text-[13px] font-bold">Method</h2>
-      <p class="text-[13px] text-kk-muted">Drag the handle to reorder steps.</p>
+      <p class="text-[13px] text-kk-muted">Drag the handle or use the arrows to reorder steps.</p>
       <RecipeEditRows prefix="step:" kind="step" rows={[{ key: '', text: '' }]} />
     </section>
-    <label class="grid gap-1">
+    <label class="grid min-w-0 gap-1">
       <span class="text-[13px] font-bold">Photo, optional</span>
       <input name="photo" type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif" class="file-input w-full" />
     </label>
-    <button class="btn btn-primary h-12 min-h-11 rounded-full in-data-[saving=on]:pointer-events-none in-data-[saving=on]:opacity-80"><span class="loading loading-spinner loading-sm hidden in-data-[saving=on]:inline-block" aria-hidden="true"></span>Save recipe</button>
-    <button name="draft" value="1" formnovalidate class="btn btn-outline h-12 min-h-11 rounded-full in-data-[saving=on]:pointer-events-none">Save as draft</button>
+    <div class="kk-save-row flex gap-2">
+      <button id="save-recipe" type="submit" class="btn btn-primary h-12 min-h-11 flex-1 rounded-full">Save recipe</button>
+      <button name="draft" value="1" formnovalidate class="btn btn-outline h-12 min-h-11 flex-1 rounded-full">Save as draft</button>
+    </div>
     <a href="/" class="btn btn-ghost h-12 min-h-11 rounded-full">Cancel</a>
   </form>
-  <aside class="kk-preview">
+  <aside class="kk-preview min-w-0 wrap-anywhere">
     <h2 class="text-xl font-extrabold">Preview</h2>
     <p id="preview-name" class="mt-2 text-2xl font-extrabold">New recipe</p>
     <ul id="preview-ingredients" class="mt-3 list-disc pl-5"></ul>
     <ol id="preview-method" class="mt-3 list-decimal pl-5"></ol>
   </aside>
   </div>
+  </details>
 </Base>
 
 <script>
-  import { tap } from '../../scripts/haptic';
+  import '../../scripts/recipe-editor';
 
-  const quick = document.querySelector<HTMLFormElement>('#quick-link')!;
-  quick.addEventListener('submit', (event) => {
-    if (quick.dataset.saving === 'on') return event.preventDefault();
-    quick.dataset.saving = 'on';
-    tap();
-  });
+  const sections = document.querySelectorAll<HTMLDetailsElement>('details[name="entry"]');
+  const selectSection = () => {
+    const target = document.getElementById(location.hash.slice(1))?.closest('details[name="entry"]');
+    if (target) for (const section of sections) section.open = section === target;
+  };
+  selectSection();
+  addEventListener('hashchange', selectSection);
+  for (const section of sections) {
+    section.addEventListener('toggle', () => {
+      if (section.open) {
+        for (const other of sections) if (other !== section) other.open = false;
+        history.replaceState(null, '', section.id === 'link' ? location.pathname : `#${section.id}`);
+      }
+    });
+  }
   const form = document.querySelector<HTMLFormElement>('.kk-form')!;
   const fill = (id: string, lines: string[]) => {
     const list = document.querySelector(id)!;
@@ -103,26 +124,11 @@ const drafts = env.RECIPES
       return item;
     }));
   };
-  const preview = () => {
-    const data = new FormData(form);
+  const preview = (data: FormData) => {
     document.querySelector('#preview-name')!.textContent = String(data.get('name') || 'New recipe');
     fill('#preview-ingredients', String(data.get('ingredients') ?? '').split('\n'));
     fill('#preview-method', data.getAll('step:').map((step) => String(step).trim()));
   };
-  form.addEventListener('submit', (event) => {
-    const fields = form.querySelectorAll<HTMLInputElement>('[name="name"], [name="source"]');
-    if (event.submitter?.getAttribute('name') === 'draft' && ![...fields].every((field) => field.reportValidity())) {
-      event.preventDefault();
-      return;
-    }
-    form.dataset.saving = 'on';
-    tap();
-  });
-  addEventListener('pageshow', () => {
-    quick.dataset.saving = '';
-    form.dataset.saving = '';
-  });
-  form.addEventListener('input', preview);
-  form.addEventListener('click', () => requestAnimationFrame(preview));
-  form.addEventListener('pointerup', () => requestAnimationFrame(preview));
+  preview(new FormData(form));
+  form.addEventListener('formdata', (event) => preview(event.formData));
 </script>

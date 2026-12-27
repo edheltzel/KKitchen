@@ -23,17 +23,19 @@ const read = (storage: StorageLike, key: string): unknown => {
 };
 
 export const localCopy = (storage: StorageLike): LocalCopy | null => {
-  if (storage.getItem(IMPORTED)) return null;
+  const imported = storage.getItem(IMPORTED);
+  if (imported === '2') return null;
   const ratingsRaw = read(storage, 'kk:ratings') as { entries?: Record<string, Record<string, { value: string | null }>> } | null;
   const weekRaw = read(storage, WEEK) as { entries?: Record<string, { recipeId: string | null }> } | null;
+  const phonePlan = read(storage, PLAN_KEY) as typeof weekRaw;
   const ticksRaw = read(storage, 'kk:ticks') as { ticks?: Record<string, string[]> } | null;
 
-  const ratings = Object.entries(ratingsRaw?.entries ?? {}).flatMap(([recipeId, people]) =>
+  const ratings = imported ? [] : Object.entries(ratingsRaw?.entries ?? {}).flatMap(([recipeId, people]) =>
     Object.entries(people)
       .filter(([, entry]) => entry.value)
       .map(([person, entry]) => ({ recipeId, person, value: entry.value as string })),
   );
-  const dinners = Object.entries(weekRaw?.entries ?? {})
+  const dinners = Object.entries({ ...(!imported && weekRaw?.entries), ...phonePlan?.entries })
     .filter(([, entry]) => entry.recipeId)
     .map(([day, entry]) => ({ day, recipeId: entry.recipeId as string }));
   const ticks = Object.entries(ticksRaw?.ticks ?? {}).flatMap(([recipeId, items]) => items.map((itemId) => ({ recipeId, itemId })));
@@ -41,10 +43,8 @@ export const localCopy = (storage: StorageLike): LocalCopy | null => {
   return ratings.length || dinners.length || ticks.length ? { ratings, dinners, ticks } : null;
 };
 
-export const markImported = (storage: StorageLike): void => storage.setItem(IMPORTED, '1');
+export const markImported = (storage: StorageLike): void => storage.setItem(IMPORTED, '2');
 
-// A plan made from a card is not a leftover to import, even on a phone that has never imported. Writing it under the
-// old key sends the next Recipes visit to the import page, so it always lives under its own key.
 export const PLAN_KEY = 'kk:week-plan';
 export const weekPlanKey = (_storage: StorageLike): string => PLAN_KEY;
 

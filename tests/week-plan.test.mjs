@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { weekDays, weekRange, isValidDay, dinnerOn, dayOfRecipe, mergePlans, sanitizePlan, planChange } from '../src/scripts/week-plan.ts';
+import { weekDays, weekRange, isValidDay, dinnerOn, mergePlans, sanitizePlan, noteText } from '../src/scripts/week-plan.ts';
 
 const keys = (today) => weekDays(today).map((d) => d.key);
 
@@ -15,10 +15,11 @@ test('Saturday still belongs to the week that is underway; Monday starts a new o
   assert.equal(keys(new Date(2026, 9, 26))[0], '2026-10-26');
 });
 
-test('on Sunday the week shown is the one starting tomorrow, so no day is already past', () => {
+test('Sunday remains available and Monday can be picked in the next week', () => {
   const sunday = new Date(2026, 11, 6);
-  assert.deepEqual(keys(sunday), ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13']);
-  assert.ok(keys(sunday).every((key) => key > '2026-12-06'));
+  assert.equal(keys(sunday).at(-1), '2026-12-06');
+  assert.equal(weekDays(sunday, 1)[0].key, '2026-12-07');
+  assert.equal(weekDays(sunday, -1)[6].key, '2026-11-29');
 });
 
 test('weeks cross month, year and daylight-saving changes without skipping or repeating a day', () => {
@@ -27,9 +28,9 @@ test('weeks cross month, year and daylight-saving changes without skipping or re
   assert.equal(new Set(keys(new Date(2026, 2, 12))).size, 7); // 2026-03-08 is the spring-forward Sunday
 });
 
-test('the range reads like "Oct 26 – Nov 1", and like "Dec 28 – Jan 3" across a year', () => {
-  assert.equal(weekRange(weekDays(new Date(2026, 9, 29))), 'Oct 26 – Nov 1');
-  assert.equal(weekRange(weekDays(new Date(2026, 11, 31))), 'Dec 28 – Jan 3');
+test('ranges include both years when a week crosses New Year', () => {
+  assert.equal(weekRange(weekDays(new Date(2026, 9, 29))), 'Oct 26 – Nov 1, 2026');
+  assert.equal(weekRange(weekDays(new Date(2026, 11, 31))), 'Dec 28, 2026 – Jan 3, 2027');
 });
 
 test('isValidDay accepts real calendar dates only', () => {
@@ -81,59 +82,11 @@ test('sanitizePlan keeps good days and drops anything malformed, including proto
   for (const junk of [null, 'x', 7, [], undefined]) assert.deepEqual(sanitizePlan(junk), {});
 });
 
-const days = keys(new Date(2026, 9, 29));
-const [mon, tue, wed] = days;
-
-test('dayOfRecipe finds where a dinner is planned this week, and ignores removed days', () => {
-  const plan = { [tue]: { recipeId: 'r1', at: 1 }, [wed]: { recipeId: null, at: 2 } };
-  assert.equal(dayOfRecipe(plan, days, 'r1'), tue);
-  assert.equal(dayOfRecipe(plan, days, 'r2'), null);
-  assert.equal(dayOfRecipe({ '2026-01-01': { recipeId: 'r1', at: 1 } }, days, 'r1'), null, 'other weeks do not count');
-});
-
-test('planning on an empty day is a plain plan', () => {
-  assert.deepEqual(planChange({}, days, tue, 'r1'), { writes: [{ day: tue, recipeId: 'r1' }], note: { kind: 'planned', day: tue } });
-});
-
-test('planning on a day that has a dinner replaces it and says what it replaced', () => {
-  const plan = { [tue]: { recipeId: 'r1', at: 1 } };
-  assert.deepEqual(planChange(plan, days, tue, 'r2'), { writes: [{ day: tue, recipeId: 'r2' }], note: { kind: 'replaced', day: tue, replaced: 'r1' } });
-});
-
-test('planning a recipe that is on another day MOVES it: new day set, old day cleared, "Moved from" note', () => {
-  const plan = { [tue]: { recipeId: 'r1', at: 1 } };
-  assert.deepEqual(planChange(plan, days, wed, 'r1'), {
-    writes: [{ day: wed, recipeId: 'r1' }, { day: tue, recipeId: null }],
-    note: { kind: 'moved', day: wed, from: tue },
-  });
-});
-
-test('moving onto a day that has another dinner moves and replaces; it never leaves two of the same dinner', () => {
-  const plan = { [mon]: { recipeId: 'r2', at: 1 }, [tue]: { recipeId: 'r1', at: 1 } };
-  const change = planChange(plan, days, mon, 'r1');
-  assert.deepEqual(change.writes, [{ day: mon, recipeId: 'r1' }, { day: tue, recipeId: null }]);
-  assert.deepEqual(change.note, { kind: 'moved', day: mon, from: tue, replaced: 'r2' });
-});
-
-test('planning the dinner that is already on that day changes nothing', () => {
-  const plan = { [tue]: { recipeId: 'r1', at: 1 } };
-  assert.deepEqual(planChange(plan, days, tue, 'r1'), { writes: [], note: null });
-});
-
-test('planning on a day outside this week, or an invalid recipe id, is refused', () => {
-  assert.throws(() => planChange({}, days, '2026-01-01', 'r1'), /day/i);
-  assert.throws(() => planChange({}, days, tue, 'bad id!'), /recipe/i);
-});
-
-import { noteText } from '../src/scripts/week-plan.ts';
-
-test('noteText says it in words: "Moved from Tuesday", "Replaced Tomato Soup", nothing for a plain plan', () => {
-  const week = weekDays(new Date(2026, 9, 29));
-  const long = (key) => week.find((d) => d.key === key).long;
-  const name = (id) => ({ r1: 'Weeknight Pasta', r2: 'Tomato Soup' })[id] ?? 'A recipe';
-  assert.equal(noteText({ kind: 'moved', day: wed, from: tue }, long, name), 'Moved from Tuesday');
-  assert.equal(noteText({ kind: 'moved', day: wed, from: tue, replaced: 'r2' }, long, name), 'Moved from Tuesday. Replaced Tomato Soup.');
-  assert.equal(noteText({ kind: 'replaced', day: wed, replaced: 'r1' }, long, name), 'Replaced Weeknight Pasta');
-  assert.equal(noteText({ kind: 'planned', day: wed }, long, name), null);
-  assert.equal(noteText(null, long, name), null);
+test('the replacement note names the old dinner, plain plans need no note', () => {
+  const wed = '2026-10-28';
+  const name = (id) => ({ r1: 'Weeknight Pasta', r2: 'Tomato Soup' })[id];
+  assert.equal(noteText({ kind: 'replaced', day: wed, replaced: 'r2' }, name), 'Replaced Tomato Soup');
+  assert.equal(noteText({ kind: 'replaced', day: wed, replaced: 'r1' }, name), 'Replaced Weeknight Pasta');
+  assert.equal(noteText({ kind: 'planned', day: wed }, name), null);
+  assert.equal(noteText(null, name), null);
 });

@@ -31,9 +31,13 @@ npm run build
   It combines with the other filters and search like any chip, and a zero result uses the usual generic empty line. The chip is drawn only when some recipe has the flag.
   It is checked in `e2e/gf-filter.e2e.mjs` (fixture build, where Overnight Oats and Lemon Rice Bowl carry the flag as example data only) and `e2e/gf-filter-real.e2e.mjs` (builds the real recipes into a temp folder).
 - `source` shows as the "Original recipe" link. `author` is stored only: no page shows credit yet.
-- Time: the card and the meta line show prep + cook. A wait (the fried chicken marinate) is a note, not part of that total. A note with no prep time (the brownies) has `prep: 0`, and the meta line then leaves prep out.
+- Cards show prep plus cooking time and any wait separately. The recipe includes a total when prep is known. Changing servings scales recognizable ingredient amounts in Ingredients and Cook, not instructions, temperatures or times.
 - Favorites and Week read the current recipe catalog from the Worker. Saved recipes replace bundled copies with the same ID, and new saved recipes can be loved or planned without rebuilding. Existing ratings and planned dinners stay attached to the recipe ID when its name changes.
 - The week plan offers every recipe on every dinner day. `meal` is not used there, so the brownies (a snack) can be planned like a dinner. The offline browser tests use the fixture build; the saved-catalog test runs against a separate plain Worker build.
+- Plan and Week share one dinner per date. A recipe can repeat. Tonight opens today’s dinner, or Week if today is empty. Use Undo to reverse the last change.
+- Sort Recipes by name, date added, time or most loved. In Favorites, Want to try is shared and independent of ratings. Cooking notes and checks belong to the signed-in person even when you change who’s rating.
+- Add opens with Save link. Choose Write a recipe to enter ingredients and steps, or continue a draft. Save a draft before switching devices. An unfinished form on this device is not a shared draft.
+- Cook remembers the current step in this tab. Timers count time spent away but only signal while the cooking page is running. Use a device alarm if you need a background alert.
 
 ## Browser checks
 

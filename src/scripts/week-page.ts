@@ -1,17 +1,18 @@
 // Wires the Week page: seven rows (Monday to Sunday of the phone's week), one dinner per day, Add a dinner
 // sheet, Remove. Every word from data goes in through textContent, never innerHTML.
-import { createWeekController } from './week-controller';
-import { planStore, PLAN_KEY } from './import-local';
-import { phoneStorage } from './phone-storage';
+import { recipeHref } from '../lib/recipe-links';
+import { mountWeek } from './week-ui';
 import { createUndoBar } from './undo-bar';
 import { tap } from './haptic';
-import { noteText, weekDays, weekRange, type WeekDay } from './week-plan';
+import { dateKey, isValidDay, noteText, weekDays, weekRange, type Plan, type WeekDay } from './week-plan';
 
 const $ = <T extends HTMLElement>(selector: string): T => document.querySelector<T>(selector)!;
 
 const sheet = $<HTMLDialogElement>('#add-sheet');
 const sheetTitle = $('#add-title');
 const live = $('#week-live');
+const search = $<HTMLInputElement>('#dinner-search');
+const noResults = $('#dinner-empty');
 const recipes = new Map(
   [...sheet.querySelectorAll<HTMLButtonElement>('button[data-id]')].map((button) => [
     button.dataset.id!,
@@ -24,26 +25,32 @@ const recipes = new Map(
     },
   ]),
 );
-const nameOf = (id: string) => recipes.get(id)?.name ?? 'a recipe';
+const nameOf = (id: string) => recipes.get(id)?.name ?? 'an unavailable recipe';
 
 const asked = new URLSearchParams(location.search).get('week');
-const start = asked && /^\d{4}-\d{2}-\d{2}$/.test(asked) ? new Date(asked + 'T12:00:00') : new Date();
+const now = new Date();
+const start = isValidDay(asked) ? new Date(asked + 'T12:00:00') : now;
 const days: WeekDay[] = weekDays(start);
 const keys = days.map((d) => d.key);
 const dayOf = (key: string) => days.find((d) => d.key === key)!;
 const longOf = (key: string) => dayOf(key).long;
 
 const rows = new Map<string, { li: HTMLElement; cell: HTMLElement }>();
-$('#week-range').textContent = weekRange(days);
-const shown = new Date(days[0].key + 'T12:00:00');
-shown.setDate(shown.getDate() - 7);
-const prevKey = `${shown.getFullYear()}-${String(shown.getMonth() + 1).padStart(2, '0')}-${String(shown.getDate()).padStart(2, '0')}`;
-$('#week-prev').setAttribute('href', `?week=${prevKey}`);
-const now = new Date();
-const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+const todayKey = dateKey(now);
+const range = weekRange(days);
+const heading = $('#week-title');
+if (keys.includes(todayKey)) heading.textContent = 'This week';
+else if (weekDays(now, -1)[0].key === keys[0]) heading.textContent = 'Last week';
+else if (weekDays(now, 1)[0].key === keys[0]) heading.textContent = 'Next week';
+else heading.textContent = `Week of ${days[0].month} ${days[0].date}`;
+$('#week-range').textContent = range;
+document.title = `${range} · Kris's Kitchen`;
+$('#week-prev').setAttribute('href', `?week=${weekDays(start, -1)[0].key}`);
+$('#week-next').setAttribute('href', `?week=${weekDays(start, 1)[0].key}`);
 document.querySelectorAll<HTMLElement>('#week-list li[data-slot]').forEach((li) => {
   const day = days[Number(li.dataset.slot)];
   li.dataset.day = day.key;
+  li.querySelector('.kk-week-day')!.textContent = `${day.short} ${day.month} ${day.date}${day.key === todayKey ? ' · Today' : ''}`;
   if (day.key === todayKey) {
     li.dataset.today = '';
     li.querySelector('.kk-week-day')!.setAttribute('aria-current', 'date');
@@ -51,11 +58,9 @@ document.querySelectorAll<HTMLElement>('#week-list li[data-slot]').forEach((li) 
   rows.set(day.key, { li, cell: li.querySelector<HTMLElement>('.kk-week-cell')! });
 });
 
-const store = planStore(phoneStorage(), new Set(recipes.keys()));
-const controller = createWeekController({ store, days: keys });
+const controller = mountWeek(days, new Set(recipes.keys()));
 const undoBar = createUndoBar({ bar: $('#undo-bar'), stack: $('#bottom-stack'), expire: () => controller.dismissUndo() });
 const undoText = $('#undo-text');
-const unavailableBar = $('#week-unavailable');
 const shortOf = (key: string) => dayOf(key).short;
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -130,36 +135,78 @@ function emptyCell(day: WeekDay, disabled: boolean): HTMLElement {
   return add;
 }
 
-let lastPlan = null as ReturnType<typeof controller.view>['plan'];
+function legacyCell(day: WeekDay, ids: readonly string[], disabled: boolean): HTMLElement {
+  const list = el('div', 'flex flex-col gap-2 rounded-box bg-base-200 p-3');
+  const hint = el('p', 'text-[13px] text-kk-muted');
+  hint.textContent = 'Older plan with multiple dishes.';
+  list.append(hint);
+  for (const id of ids) {
+    const link = el('a', 'font-bold text-kk-accent wrap-anywhere');
+    link.textContent = recipes.get(id)?.name ?? id;
+    if (recipes.has(id)) link.href = recipeHref(id);
+    list.append(link);
+  }
+  const clear = el('button', 'btn btn-outline', 'clear');
+  clear.type = 'button';
+  clear.disabled = disabled;
+  clear.textContent = 'Clear all dishes';
+  clear.addEventListener('click', () => {
+    if (!confirm(`Clear all ${ids.length} dishes for ${day.long}, ${day.month} ${day.date}? This cannot be undone.`)) return;
+    void controller.remove(day.key, { confirmedDishes: ids }).then(() => refocus(day.key));
+  });
+  list.append(clear);
+  return list;
+}
+
+let lastPlan: Plan | null = null;
 function render(): void {
   const view = controller.view();
+  if (view.unavailable || view.conflict) sheet.close();
   if (view.plan) lastPlan = view.plan;
-  const plan = lastPlan ?? {};
-  const note = noteText(view.note, longOf, nameOf);
-  if (view.undo) undoText.textContent = view.undo.restore ? `Planned ${nameOf(view.undo.recipeId)} for ${shortOf(view.undo.day)}` : `Took ${nameOf(view.undo.recipeId)} off ${shortOf(view.undo.day)}`;
+  const note = noteText(view.note, nameOf);
+  if (view.undo) {
+    const { day, before, after } = view.undo;
+    undoText.textContent = after ? `Planned ${nameOf(after)} for ${shortOf(day)}` : `Took ${nameOf(before!)} off ${shortOf(day)}`;
+  }
   undoBar.show(view.undo);
-  unavailableBar.hidden = !view.unavailable;
+  const disabled = view.unavailable || !!view.pending;
+  if (!lastPlan) return;
   for (const day of days) {
     const { cell } = rows.get(day.key)!;
-    const planned = plan[day.key]?.recipeId ?? '';
-      const dayNote = view.note?.day === day.key ? note : null;
-      const sig = `${planned}|${dayNote ?? ''}|${view.unavailable}`;
-      if (cell.dataset.sig === sig) continue;
-      cell.dataset.sig = sig;
-      cell.replaceChildren();
-      if (planned && recipes.has(planned)) cell.append(dinnerCell(day, planned, dayNote, view.unavailable));
-      else cell.append(emptyCell(day, view.unavailable));
+    const planned = lastPlan[day.key]?.recipeId;
+    const legacy = lastPlan[day.key]?.legacy;
+    const dayNote = view.note?.day === day.key ? note : null;
+    const sig = `${legacy?.join(',') ?? planned}|${dayNote ?? ''}|${disabled}`;
+    if (cell.dataset.sig === sig) continue;
+    cell.dataset.sig = sig;
+    if (legacy) cell.replaceChildren(legacyCell(day, legacy, disabled));
+    else if (planned && recipes.has(planned)) cell.replaceChildren(dinnerCell(day, planned, dayNote, disabled));
+    else cell.replaceChildren(emptyCell(day, disabled));
   }
 }
 
-let addDay: WeekDay | null = null;
+let picking: { day: WeekDay; expected: string | null } | null = null;
+function filterRecipes(): void {
+  const query = search.value.trim().toLowerCase();
+  let matches = 0;
+  for (const { button, name } of recipes.values()) {
+    const match = name.toLowerCase().includes(query);
+    button.parentElement!.hidden = !match;
+    if (match) matches++;
+  }
+  noResults.hidden = matches > 0;
+}
+search.addEventListener('input', filterRecipes);
+
 function openSheet(day: WeekDay): void {
-  addDay = day;
-  sheetTitle.textContent = `Dinner for ${day.long}`;
-  const plan = lastPlan ?? {};
+  picking = { day, expected: lastPlan?.[day.key]?.recipeId ?? null };
+  sheetTitle.textContent = `Dinner for ${day.long}, ${day.month} ${day.date}`;
+  search.value = '';
+  filterRecipes();
   for (const recipe of recipes.values()) {
-    const where = keys.find((k) => plan[k]?.recipeId === recipe.id);
-    recipe.where.textContent = where === day.key ? 'Planned here' : where ? `On ${longOf(where)}. Planning it here moves it.` : '';
+    const here = lastPlan?.[day.key]?.recipeId === recipe.id;
+    const where = days.filter(({ key }) => lastPlan?.[key]?.recipeId === recipe.id).map(({ short }) => short);
+    recipe.where.textContent = here ? 'Planned here' : where.length ? `Also on ${where.join(', ')}` : '';
   }
   sheet.showModal();
 }
@@ -171,7 +218,7 @@ $('#week-list').addEventListener('click', (event) => {
   if (target.dataset.role === 'add' || target.dataset.role === 'change') openSheet(day);
   if (target.dataset.role === 'remove' || target.dataset.role === 'reveal') {
     tap();
-    void controller.remove(day.key).then(() => refocus(day.key));
+    void controller.remove(day.key, { expected: lastPlan?.[day.key]?.recipeId ?? null }).then(() => refocus(day.key));
   }
 });
 
@@ -210,7 +257,7 @@ list.addEventListener('pointerdown', (event) => {
   const target = event.target as HTMLElement;
   const swipe = target.closest<HTMLElement>('.kk-week-swipe');
   if (openSwipe && openSwipe !== swipe) settle(openSwipe, 'closed');
-  if (!swipe || target.closest('[data-role="reveal"]') || !event.isPrimary) return;
+  if (!swipe || target.closest('[data-role="reveal"]') || !event.isPrimary || swipe.querySelector(':disabled')) return;
   drag = { swipe, x: event.clientX, y: event.clientY, start: swipe.dataset.state === 'open' ? -REVEAL : 0, mode: 'unknown', offset: 0, width: swipe.getBoundingClientRect().width };
 });
 list.addEventListener('pointermove', (event) => {
@@ -232,30 +279,30 @@ list.addEventListener('pointermove', (event) => {
 function endDrag(event: PointerEvent): void {
   const current = drag;
   drag = null;
-  if (!current || current.mode !== 'swipe') return;
+  if (!current || current.mode !== 'swipe' || !current.swipe.isConnected) return;
   swallowClick = true;
   setTimeout(() => (swallowClick = false), 0);
   const row = current.swipe.closest<HTMLElement>('li[data-day]')!;
   const day = row.dataset.day!;
   if (event.type === 'pointercancel') return settle(current.swipe, 'closed');
-    if (-current.offset > current.width * LONG) {
-      settle(current.swipe, 'closed');
-      tap();
-      void controller.remove(day);
-    } else settle(current.swipe, -current.offset > REVEAL / 2 ? 'open' : 'closed');
+  if (-current.offset > current.width * LONG) {
+    settle(current.swipe, 'closed');
+    tap();
+    void controller.remove(day, { expected: lastPlan?.[day]?.recipeId ?? null });
+  } else settle(current.swipe, -current.offset > REVEAL / 2 ? 'open' : 'closed');
 }
 list.addEventListener('pointerup', endDrag);
 list.addEventListener('pointercancel', endDrag);
 
 sheet.addEventListener('click', (event) => {
-    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-id]');
-    if (!button || !addDay) return;
-    const day = addDay;
-    addDay = null;
-    sheet.close();
-    tap();
-    void controller.plan(day.key, button.dataset.id!, { offerUndo: true }).then(() => refocus(day.key));
-  });
+  const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-id]');
+  if (!button || !picking || controller.view().pending) return;
+  const { day, expected } = picking;
+  picking = null;
+  sheet.close();
+  tap();
+  void controller.plan(day.key, button.dataset.id!, { offerUndo: true, expected }).then(() => refocus(day.key));
+});
 
 // What a change did, for people who cannot see the row: a polite announcement.
 let announced: unknown = null;
@@ -264,19 +311,10 @@ controller.subscribe(() => {
   if (view.note && view.note !== announced) {
     announced = view.note;
     live.textContent =
-      noteText(view.note, longOf, nameOf) ?? `Planned ${nameOf((view.plan ?? lastPlan)?.[view.note.day]?.recipeId ?? '')} on ${longOf(view.note.day)}.`;
+      noteText(view.note, nameOf) ?? `Planned ${nameOf((view.plan ?? lastPlan)?.[view.note.day]?.recipeId ?? '')} on ${longOf(view.note.day)}.`;
   }
 });
 controller.subscribe(render);
 render();
 
-// The week rolls over at midnight; coming back to an old page after that shows the new week.
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState !== 'visible') return;
-  if (weekDays(new Date())[0].key !== keys[0]) location.reload();
-  else void controller.refresh();
-});
-$('#week-retry').addEventListener('click', () => void controller.retry());
 $('#undo-button').addEventListener('click', () => void controller.undo());
-addEventListener('storage', (event) => event.key === PLAN_KEY && void controller.refresh());
-void controller.init();

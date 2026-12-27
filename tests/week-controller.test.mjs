@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createWeekController } from '../src/scripts/week-controller.ts';
 import { createLocalWeekStore } from '../src/scripts/week-store.ts';
 import { weekDays, dinnerOn } from '../src/scripts/week-plan.ts';
+import { createWeekClient } from '../src/scripts/week-shared-client.ts';
 
 function fakeStorage() {
   const m = new Map();
@@ -18,11 +19,69 @@ function phone(backing = fakeStorage()) {
   const failures = { load: false, save: false };
   const inner = createLocalWeekStore({ storage: backing, now, failures });
   const calls = [];
-  const store = { load: () => inner.load(), set: (day, id) => (calls.push([day, id]), inner.set(day, id)) };
+  const store = { load: () => inner.load(), set: (day, id, before) => (calls.push([day, id]), inner.set(day, id, before)) };
   const controller = createWeekController({ store, days });
   return { controller, failures, calls, backing };
 }
 const dinner = (c, day) => dinnerOn(c.view().plan ?? {}, day);
+
+test('Tonight uses the last dish; only the full confirmed dinner can be reduced to it, without partial Undo', async () => {
+  const dishes = ['soup', 'roast'];
+  const posts = [];
+  const store = createWeekClient(days, async (_url, init) => {
+    if (!init.body) return Response.json({ dinners: { [THU]: dishes } });
+    const body = JSON.parse(init.body);
+    posts.push(body);
+    return Response.json(body);
+  });
+  const controller = createWeekController({ store, days });
+  await controller.init();
+  assert.equal(dinner(controller, THU), 'roast');
+  await controller.remove(THU);
+  await controller.remove(THU, { confirmedDishes: ['stew', 'roast'] });
+  assert.equal(controller.view().conflict, THU);
+  await controller.plan(THU, 'roast', { confirmedDishes: dishes, offerUndo: true });
+  assert.deepEqual(posts, [{ day: THU, meal: 'dinner', recipes: ['roast'], seen: dishes, resolveLegacy: true }]);
+  assert.equal(controller.view().plan[THU].legacy, undefined);
+  assert.equal(controller.view().undo, null);
+});
+
+test('return events share one silent refresh and a pending refresh cannot redirect a removal', async () => {
+  const { promise, resolve } = Promise.withResolvers();
+  let loads = 0;
+  const store = createWeekClient(days, async () => ++loads === 1 ? Response.json({ dinners: { [THU]: ['soup'] } }) : promise);
+  const controller = createWeekController({ store, days });
+  await controller.init();
+  const pending = [];
+  controller.subscribe(() => pending.push(controller.view().pending));
+  const returning = Promise.all([controller.refresh(), controller.refresh()]);
+  const removing = controller.remove(THU, { expected: 'soup' });
+  resolve(Response.json({ dinners: { [THU]: ['roast'] } }));
+  await returning;
+  await removing;
+  assert.equal(loads, 2);
+  assert.ok(pending.every(value => value === null));
+  assert.equal(dinner(controller, THU), 'roast');
+  assert.equal(controller.view().conflict, THU);
+});
+
+test('retry after a lost response recognizes the saved dinner and can undo it', async () => {
+  let posts = 0;
+  const store = createWeekClient(days, async (_url, init) => {
+    if (!init.body) return Response.json({ dinners: { [THU]: ['soup'] } });
+    if (++posts === 1) throw new Error('response lost');
+    if (posts === 2) return Response.json({ current: ['roast'] }, { status: 409 });
+    return Response.json(JSON.parse(init.body));
+  });
+  const controller = createWeekController({ store, days });
+  await controller.init();
+  await controller.plan(THU, 'roast', { offerUndo: true });
+  await controller.retry();
+  assert.equal(controller.view().conflict, null);
+  assert.deepEqual(controller.view().note, { kind: 'replaced', day: THU, replaced: 'soup' });
+  await controller.undo();
+  assert.equal(dinner(controller, THU), 'soup');
+});
 
 test('init loads the saved plan', async () => {
   const backing = fakeStorage();
@@ -52,28 +111,23 @@ test('planning on a day with a dinner replaces it (one dinner per day) and says 
   assert.deepEqual(controller.view().note, { kind: 'replaced', day: TUE, replaced: 'r1' });
 });
 
-test('planning a recipe that is on another day MOVES it and the note says from where', async () => {
+test('planning a dinner twice keeps both dates', async () => {
   const { controller } = phone();
   await controller.init();
   await controller.plan(TUE, 'r1');
   await controller.plan(THU, 'r1');
   assert.equal(dinner(controller, THU), 'r1');
-  assert.equal(dinner(controller, TUE), null, 'no longer on Tuesday');
-  assert.deepEqual(controller.view().note, { kind: 'moved', day: THU, from: TUE });
-  const plan = controller.view().plan;
-  assert.equal(days.filter((d) => dinnerOn(plan, d) === 'r1').length, 1, 'only one day has it');
+  assert.equal(dinner(controller, TUE), 'r1');
+  assert.deepEqual(controller.view().note, { kind: 'planned', day: THU });
 });
 
-test('restore puts back what a move over a replaced dinner changed, and clears the note', async () => {
+test('Undo restores the replaced dinner without touching other dates for that recipe', async () => {
   const { controller } = phone();
   await controller.init();
   await controller.plan(TUE, 'r1');
   await controller.plan(THU, 'r2');
-  await controller.plan(THU, 'r1');
-  await controller.restore([
-    { day: THU, recipeId: 'r2' },
-    { day: TUE, recipeId: 'r1' },
-  ]);
+  await controller.plan(THU, 'r1', { offerUndo: true });
+  await controller.undo();
   assert.equal(dinner(controller, TUE), 'r1');
   assert.equal(dinner(controller, THU), 'r2');
   assert.equal(controller.view().note, null);
@@ -94,7 +148,7 @@ test('remove clears the day, offers Undo, and Undo puts the same dinner back on 
   await controller.plan(WED, 'r1');
   await controller.remove(WED);
   assert.equal(dinner(controller, WED), null);
-  assert.deepEqual(controller.view().undo, { day: WED, recipeId: 'r1' });
+  assert.deepEqual(controller.view().undo, { day: WED, before: 'r1', after: null });
   await controller.undo();
   assert.equal(dinner(controller, WED), 'r1');
   assert.equal(controller.view().undo, null);
@@ -108,7 +162,7 @@ test('removing a day twice removes once: one save, and the Undo offer still hold
   await Promise.all([controller.remove(WED), controller.remove(WED)]); // a double tap
   await controller.remove(WED); // and a late third
   assert.equal(calls.length - before, 1);
-  assert.deepEqual(controller.view().undo, { day: WED, recipeId: 'r1' });
+  assert.deepEqual(controller.view().undo, { day: WED, before: 'r1', after: null });
 });
 
 test('removing an empty day does nothing', async () => {
@@ -208,7 +262,7 @@ test('Retry that fails again stays unavailable and keeps the order for the next 
   assert.equal(controller.view().unavailable, false);
 });
 
-test('a failed move is retried as a whole: the new day is set and the old day cleared', async () => {
+test('Retry of a repeat still keeps both days', async () => {
   const { controller, failures } = phone();
   await controller.init();
   await controller.plan(TUE, 'r1');
@@ -217,75 +271,90 @@ test('a failed move is retried as a whole: the new day is set and the old day cl
   failures.save = false;
   await controller.retry();
   assert.equal(dinner(controller, THU), 'r1');
-  assert.equal(dinner(controller, TUE), null);
+  assert.equal(dinner(controller, TUE), 'r1');
 });
 
-/** A phone whose store lets `allow` saves through, then fails every save after that (a move cut off halfway). */
-function halfFailingPhone() {
-  const backing = fakeStorage();
-  const inner = createLocalWeekStore({ storage: backing, now });
-  const state = { allow: Infinity, saves: 0 };
-  const store = {
-    load: () => inner.load(),
-    set: (day, id) => {
-      if (state.saves >= state.allow) return Promise.reject(new Error('cut off'));
-      state.saves++;
-      return inner.set(day, id);
-    },
-  };
+test('Retry refuses to overwrite a dinner changed on the other phone', async () => {
+  const a = phone();
+  const b = phone(a.backing);
+  await Promise.all([a.controller.init(), b.controller.init()]);
+  a.failures.save = true;
+  await a.controller.plan(THU, 'soup', { offerUndo: true });
+  await b.controller.plan(THU, 'roast');
+  a.failures.save = false;
+  await a.controller.retry();
+  assert.equal(a.controller.view().conflict, THU);
+  assert.equal(a.controller.view().undo, null);
+  assert.equal(dinner(a.controller, THU), 'roast');
+  await b.controller.refresh();
+  assert.equal(dinner(b.controller, THU), 'roast');
+});
+
+test('a refreshed week cannot silently change what an already open picker replaces', async () => {
+  const a = phone();
+  const b = phone(a.backing);
+  await Promise.all([a.controller.init(), b.controller.init()]);
+  const expected = dinner(a.controller, THU);
+  await b.controller.plan(THU, 'roast');
+  await a.controller.refresh();
+  await a.controller.plan(THU, 'soup', { offerUndo: true, expected });
+  assert.equal(a.controller.view().conflict, THU);
+  assert.equal(a.controller.view().undo, null);
+  assert.equal(dinner(a.controller, THU), 'roast');
+  assert.deepEqual(a.calls, []);
+});
+
+test('a stale Undo cannot overwrite another phone’s dinner', async () => {
+  const a = phone();
+  await a.controller.init();
+  await a.controller.plan(THU, 'soup', { offerUndo: true });
+  const b = phone(a.backing);
+  await b.controller.init();
+  await b.controller.plan(THU, 'roast');
+  await a.controller.undo();
+  assert.equal(a.controller.view().conflict, THU);
+  assert.equal(dinner(a.controller, THU), 'roast');
+  assert.equal(a.controller.view().undo, null);
+});
+
+test('a failed Undo can be retried after its original offer disappears', async () => {
+  const { controller, failures } = phone();
+  await controller.init();
+  await controller.plan(THU, 'soup', { offerUndo: true });
+  failures.save = true;
+  await controller.undo();
+  failures.save = false;
+  await controller.retry();
+  assert.equal(dinner(controller, THU), null);
+  assert.equal(controller.view().undo, null);
+});
+
+test('a pending or failed shared save never announces success; retry honors the original snapshot', async () => {
+  const { promise, resolve } = Promise.withResolvers();
+  const posted = [];
+  const store = createWeekClient(days, async (_url, init) => {
+    if (!init.body) return Response.json({ dinners: { [THU]: ['soup'] } });
+    posted.push(JSON.parse(init.body));
+    if (posted.length === 1) return promise;
+    return Response.json({ conflict: true, current: ['stew'] }, { status: 409 });
+  });
   const controller = createWeekController({ store, days });
-  const heal = () => (state.allow = Infinity);
-  return { controller, state, heal, inner };
-}
-
-test('a move cut off halfway (new day saved, old day not) is finished by Retry: old day cleared, banner gone', async () => {
-  const { controller, state, heal, inner } = halfFailingPhone();
   await controller.init();
-  await controller.plan(TUE, 'r1');
-  state.allow = state.saves + 1; // the first save of the move lands, the second fails
-  await controller.plan(THU, 'r1');
+  const saving = controller.plan(THU, 'roast', { offerUndo: true });
+  await Promise.resolve();
+  assert.equal(controller.view().pending, 'saving');
+  assert.equal(controller.view().note, null);
+  assert.equal(controller.view().undo, null);
+  resolve(new Response(null, { status: 503 }));
+  await saving;
   assert.equal(controller.view().unavailable, true);
-  const half = await inner.load();
-  assert.equal(dinnerOn(half, THU), 'r1', 'the new day was saved');
-  assert.equal(dinnerOn(half, TUE), 'r1', 'the old day still holds it: a duplicate, not a loss');
-  heal();
-  const savesBefore = state.saves;
+  assert.equal(controller.view().undo, null);
   await controller.retry();
-  assert.equal(state.saves - savesBefore, 1, 'Retry writes only what is missing (the clear), not the day that already landed');
-  assert.equal(controller.view().unavailable, false);
-  assert.equal(dinner(controller, TUE), null, 'the old day is cleared');
-  assert.equal(dinner(controller, THU), 'r1');
-  assert.equal(dinnerOn(await inner.load(), TUE), null, 'and that is what was saved');
-  assert.deepEqual(controller.view().note, { kind: 'moved', day: THU, from: TUE });
-});
-
-test('a move whose Retry is cut off again still finishes on the next Retry', async () => {
-  const { controller, state, heal, inner } = halfFailingPhone();
-  await controller.init();
-  await controller.plan(TUE, 'r1');
-  state.allow = state.saves + 1;
-  await controller.plan(THU, 'r1');
-  await controller.retry(); // still failing: nothing may be forgotten
-  assert.equal(controller.view().unavailable, true);
-  heal();
-  await controller.retry();
-  assert.equal(controller.view().unavailable, false);
-  assert.equal(dinnerOn(await inner.load(), TUE), null);
-  assert.equal(dinnerOn(await inner.load(), THU), 'r1');
-});
-
-test('a move onto a day with a dinner, cut off halfway, still says what it replaced after Retry', async () => {
-  const { controller, state, heal } = halfFailingPhone();
-  await controller.init();
-  await controller.plan(TUE, 'r1');
-  await controller.plan(THU, 'r2');
-  state.allow = state.saves + 1;
-  await controller.plan(THU, 'r1');
-  heal();
-  await controller.retry();
-  assert.equal(dinner(controller, TUE), null);
-  assert.equal(dinner(controller, THU), 'r1');
-  assert.deepEqual(controller.view().note, { kind: 'moved', day: THU, from: TUE, replaced: 'r2' });
+  assert.deepEqual(posted[0], { day: THU, meal: 'dinner', recipes: ['roast'], seen: ['soup'] });
+  assert.deepEqual(posted[1], posted[0]);
+  assert.equal(controller.view().conflict, THU);
+  assert.equal(dinner(controller, THU), 'stew');
+  assert.equal(controller.view().undo, null);
 });
 
 test('a failed first load is retried; nothing else is saved while it is unavailable', async () => {

@@ -15,7 +15,11 @@ const photoOf = async (value: FormDataEntryValue | null): Promise<PhotoUpload | 
 const stepsText = (form: FormData): string =>
   form.getAll('step:').map((step) => String(step).trim().replace(/\s*\r?\n\s*/g, ' ')).join('\n');
 
-export const GET: APIRoute = async ({ locals }) => {
+export const GET: APIRoute = async ({ url }) => {
+  if (url.searchParams.get('order') === 'recent') {
+    const { results } = await env.DB.prepare('SELECT id FROM recipes ORDER BY created_at DESC, rowid DESC').all<{ id: string }>();
+    return Response.json(results.map(row => row.id), { headers: { 'Cache-Control': 'private, no-store' } });
+  }
   const bucket = env.RECIPES;
   if (!bucket) return Response.json([]);
   const recipes = (await createRecipeStore(bucket).list()).filter((recipe) => recipe.approved === true);
@@ -53,6 +57,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     const cover = canImport ? (preview ?? await previewRecipe(source)).photo : undefined;
     const recipe = await store.save({
       ...structure, id, name, titleGenerated: preview?.generated, source, draft, photo: photo ?? cover, importedPhoto: !!cover,
+      serves: form.has('serves') ? Number(text('serves')) : undefined,
       minutes: Number(text('minutes')) || 0, meal: quick ? 'unspecified' : text('meal'),
     }, etag);
     await ensureRecipe(env.DB, recipe.id);

@@ -1,22 +1,27 @@
-// The week plan behaviour without any DOM: what the store says, the replace/move notes, the Undo offer
-// after a removal, and the "Week plan unavailable" / Retry path. The pages only draw what view() says, so
-// node:test can check all of it. The failed-operations list and Retry are the shared op-queue.
+// A retry and its Undo must use the original dinner, never a fresh read of the other phone's edits.
 
 import { createOpQueue, type Op } from './op-queue.ts';
-import { dinnerOn, planChange, type Plan, type PlanChange, type PlanNote } from './week-plan.ts';
-import type { WeekPlanStore } from './week-store.ts';
+import { dinnerOn, type Plan, type PlanNote } from './week-plan.ts';
+import { WeekConflict, type WeekPlanStore } from './week-store.ts';
 
 interface WeekUndo {
   day: string;
-  recipeId: string;
-  restore?: readonly { day: string; recipeId: string | null }[];
+  before: string | null;
+  after: string | null;
+}
+
+interface PlanOptions {
+  offerUndo?: boolean;
+  expected?: string | null;
+  confirmedDishes?: readonly string[];
 }
 
 interface WeekView {
   /** null while unavailable (never loaded, or a load/save failed): the pages then show nothing they cannot trust. */
   plan: Plan | null;
   unavailable: boolean;
-  /** What the last change did (planned, replaced, moved from another day), for a visible message. */
+  pending: 'loading' | 'saving' | null;
+  conflict: string | null;
   note: PlanNote | null;
   undo: WeekUndo | null;
 }
@@ -25,97 +30,104 @@ export function createWeekController({ store, days }: { store: WeekPlanStore; da
   let data: Plan | null = null;
   let note: PlanNote | null = null;
   let undo: WeekUndo | null = null;
+  let pending: WeekView['pending'] = null;
+  let conflict: string | null = null;
   const listeners = new Set<() => void>();
   const emit = () => listeners.forEach((fn) => fn());
-  // A failure clears any Undo offer: next to "Week plan unavailable" it would be stale, and Retry is what matters then.
-  const queue = createOpQueue({ emit, onFail: () => (undo = null) });
+  const queue = createOpQueue({
+    emit: () => {
+      pending = null;
+      emit();
+    },
+    onFail: () => {
+      undo = null;
+      note = null;
+    },
+  });
 
+  let refreshing: Promise<void> | undefined;
   const loadOp: Op = {
     kind: 'load',
     run: async () => {
-      data = await store.load();
+      if (!data || queue.unavailable) {
+        pending = 'loading';
+        emit();
+      }
+      const fresh = await store.load();
+      if (note && data && dinnerOn(data, note.day) !== dinnerOn(fresh, note.day)) note = null;
+      data = fresh;
+      if (undo && (data[undo.day]?.legacy || dinnerOn(data, undo.day) !== undo.after)) {
+        undo = null;
+        note = null;
+      }
     },
   };
 
+  function change(day: string, recipeId: string | null, { offerUndo, expected, confirmedDishes }: PlanOptions, reversing?: WeekUndo): Promise<void> {
+    if (!days.includes(day)) throw new RangeError('That day is not in the calendar');
+    let before: Plan | null = null;
+    return queue.enqueue({
+      kind: 'write',
+      run: async () => {
+        if (!before) {
+          if (!data || (reversing && undo !== reversing)) return;
+          const legacy = data[day]?.legacy;
+          const matches = confirmedDishes
+            ? legacy?.length === confirmedDishes.length && confirmedDishes.every((id, i) => legacy[i] === id)
+            : !legacy && (expected === undefined || dinnerOn(data, day) === expected);
+          if (!matches) {
+            conflict = day;
+            undo = null;
+            note = null;
+            return;
+          }
+          if (!legacy && dinnerOn(data, day) === recipeId) return;
+          before = data;
+        }
+        conflict = null;
+        undo = null;
+        note = null;
+        pending = 'saving';
+        emit();
+        try {
+          data = await store.set(day, recipeId, before);
+        } catch (error) {
+          if (!(error instanceof WeekConflict)) throw error;
+          data = error.current;
+          if (data[day]?.legacy || dinnerOn(data, day) !== recipeId) {
+            conflict = day;
+            return;
+          }
+        }
+        const previous = confirmedDishes ? null : dinnerOn(before, day);
+        if (offerUndo && !confirmedDishes) undo = { day, before: previous, after: recipeId };
+        if (recipeId && !reversing) {
+          note = previous ? { kind: 'replaced', day, replaced: previous } : { kind: 'planned', day };
+        }
+      },
+    });
+  }
+
   return {
-    view: (): WeekView => ({ plan: queue.unavailable ? null : data, unavailable: queue.unavailable, note, undo }),
+    view: (): WeekView => ({ plan: queue.unavailable ? null : data, unavailable: queue.unavailable, pending, conflict, note, undo }),
     subscribe(listener: () => void): () => void {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
     init: () => queue.enqueue(loadOp),
     /** Reload from the store (page shown again). Does not paper over a failure. */
-    refresh: () => (queue.unavailable ? Promise.resolve() : queue.enqueue(loadOp)),
-    retry: () => queue.retry(loadOp),
-    /** Plan a dinner: a replace if the day has one, a move if the recipe is already on another day. Waits for Retry while the store is failing. */
-    plan(day: string, recipeId: string, { offerUndo = false }: { offerUndo?: boolean } = {}): Promise<void> {
-      // What this tap meant to write, kept for Retry. A move is two writes; if the second failed, the dinner
-      // is already on the new day, so re-planning from the saved plan alone would find nothing left to do and
-      // never clear the old day. Retry replays the same writes, skipping the ones that already landed.
-      let meant: PlanChange | null = null;
-      const run = async () => {
-        const before = await store.load();
-        meant ??= planChange(before, days, day, recipeId);
-        const { writes, note: made } = meant;
-        const todo = writes.filter((write) => dinnerOn(before, write.day) !== write.recipeId);
-        if (todo.length === 0) {
-          data = before;
-          if (writes.length > 0) {
-            note = made; // everything had already landed: the move is done, say so
-            undo = null;
-          }
-          return;
-        }
-        let after = before;
-        for (const write of todo) after = await store.set(write.day, write.recipeId);
-        data = after;
-        note = made;
-        undo = offerUndo ? { day, recipeId, restore: writes.map((write) => ({ day: write.day, recipeId: dinnerOn(before, write.day) })) } : null;
-      };
-      return queue.enqueue({ kind: 'write', run });
+    refresh: () => {
+      if (queue.unavailable) return Promise.resolve();
+      return refreshing ??= queue.enqueue(loadOp).finally(() => { refreshing = undefined; });
     },
-    /** Remove the day's dinner. Only the first of several quick taps does anything; the rest find an empty day. */
-    remove(day: string): Promise<void> {
-      const run = async () => {
-        const before = await store.load();
-        const recipeId = dinnerOn(before, day);
-        if (recipeId === null) {
-          data = before;
-          return;
-        }
-        data = await store.set(day, null);
-        note = null;
-        undo = { day, recipeId };
-      };
-      return queue.enqueue({ kind: 'write', run });
+    retry: () => {
+      conflict = null;
+      return queue.retry(loadOp);
     },
-    undo(): Promise<void> {
-      const offer = undo;
-      if (!offer) return Promise.resolve();
-      const run = async () => {
-        if (undo !== offer) return; // already used, or another change ended the offer
-        if (offer.restore) {
-          let after = await store.load();
-          for (const write of offer.restore) if (dinnerOn(after, write.day) !== write.recipeId) after = await store.set(write.day, write.recipeId);
-          data = after;
-        } else data = await store.set(offer.day, offer.recipeId);
-        note = null;
-        undo = null;
-      };
-      return queue.enqueue({ kind: 'write', run });
-    },
-          /** Put days back to what they held before a plan, as the plan sheet's Undo. Clears the note and any Undo offer. */
-      restore(writes: readonly { day: string; recipeId: string | null }[]): Promise<void> {
-        const run = async () => {
-          let after = await store.load();
-          for (const write of writes) if (dinnerOn(after, write.day) !== write.recipeId) after = await store.set(write.day, write.recipeId);
-          data = after;
-          note = null;
-          undo = null;
-        };
-        return queue.enqueue({ kind: 'write', run });
-      },
-      dismissUndo(): void {
+    plan: (day: string, recipeId: string, options: PlanOptions = {}) => change(day, recipeId, options),
+    remove: (day: string, options: PlanOptions = {}) => change(day, null, { offerUndo: true, ...options }),
+    undo: () => undo ? change(undo.day, undo.before, {}, undo) : Promise.resolve(),
+    dismissUndo(): void {
       undo = null;
       emit();
     },
