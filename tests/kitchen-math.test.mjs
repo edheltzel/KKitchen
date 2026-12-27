@@ -28,6 +28,7 @@ test('dimensions, package sizes and preparation alternatives stay fixed', () => 
   for (const description of [
     '9-inch pie crust', 'pork chops, 1-inch thick', 'lb beef, cut in 1-inch cubes',
     'unbaked 9-inch pie crust', 'large 10-inch tortillas', 'lb chicken, chopped into 1-inch pieces', 'boneless 1-inch-thick pork chops',
+    '9 inch pie crust', '12 inch tortillas',
     'lb steak, sliced 1/4 inch thick', 'baguette, cut into about 12 slices',
     '(8 oz) blocks cream cheese', '(6 oz) salmon fillets', 'cup whole or 2% milk',
     'lb 80/20 or 85/15 ground beef', 'onion, cut into 6 or 8 wedges',
@@ -36,6 +37,7 @@ test('dimensions, package sizes and preparation alternatives stay fixed', () => 
 
 test('ambiguous totals and secondary ingredients never produce partially scaled amounts', () => {
   for (const line of [
+    '2 tbsp soy sauce, fresh 1-inch piece ginger', '1 tbsp garlic & 1-inch piece ginger',
     '2 tbsp soy sauce, 1-inch piece ginger',
     '2 large eggs (100g)', '2 sticks (1 cup) butter', '2 sticks butter (1 cup)',
     '1 cup diced ham plus 2 slices bacon', '1 tbsp garlic and 1 inch ginger',
