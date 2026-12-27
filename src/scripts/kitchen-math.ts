@@ -3,7 +3,9 @@ const amount = /(?:\d+(?:\s*|-))?[¼½¾⅓⅔⅛⅜⅝⅞]|(?:\d+(?:\s+|-))?\d+
 const range = `(${amount.source})(?:(\\s*(?:[-–]|to)\\s*)(${amount.source}))?`;
 const quantities = new RegExp(range, 'gi');
 const measure = /^\s*(?:g|kg|mg|ml|l|fl\s*oz|oz|lbs?|grams?|kilograms?|ounces?|pounds?|cups?|tbsps?|tsps?|tablespoons?|teaspoons?|pints?|quarts?|liters?|litres?)\b/i;
-const container = /\b(?:cans?|tins?|jars?|packages?|pkgs?|packets?|packs?|bags?|box(?:es)?|bottles?|cartons?|containers?|tubs?)\b/i;
+const packageName = /^(?:(?:large|small|medium)\s+)?(?:cans?|tins?|jars?|packages?|pkgs?|packets?|packs?|bags?|box(?:es)?|bottles?|cartons?|containers?|tubs?)\b/i;
+const singleItem = /^(?:(?:large|small|medium)\s+)?(?:block|stick|head|envelope)\b/i;
+const preparation = /\b(?:cut|diced|sliced|divided)\s+into\s*$/i;
 
 function quantityValue(text: string) {
   const glyph = fractions[text.at(-1)!];
@@ -41,22 +43,28 @@ export function scaledIngredient(line: string, ratio: number): string {
     if (!end) {
       if (/^-inch\b/i.test(after)) return line;
       if (before.trim() || (!unit && /^\S/.test(after))) return unchanged;
-    } else if (/^(?:\s*%|[-\s]+inch(?:es)?\b)/i.test(after) ||
+    } else if (/(?:\bplus|\band|\bor|\+)\s*$/i.test(before)) {
+      if (!unit) return unchanged;
+    } else if (/^\s*%/.test(after) ||
       (/^\d{2}\/\d{1,2}$/.test(original) && original.split('/').map(Number).reduce((a, b) => a + b) === 100)) {
       continue;
-    } else if (!unit && /^\s*(?:pieces?|slices?|parts?|chunks?|wedges?|cubes?)\b/i.test(after) && /\b(?:cut|diced|sliced|divided)\b/i.test(before)) {
+    } else if (/^[-\s]+inch(?:es)?\b/i.test(after) && (preparation.test(before) || /\(\s*$/.test(before))) {
+      continue;
+    } else if (preparation.test(before) && /^\s*(?:pieces?|slices?|parts?|chunks?|wedges?|cubes?)\b/i.test(after)) {
       continue;
     } else if (/\(\s*$/.test(before)) {
       if (!unit) return unchanged;
       const closing = after.slice(unit.length).match(/^\s*\)\s*/);
       if (!closing) return unchanged;
       if (!measure.test(before) && !/^\s*scoops?\s+of\b/i.test(before)) {
-        if (/^\s*\(\s*$/.test(before) || container.test(before) ||
-          /\b(?:blocks?|sticks?|heads?|envelopes?|large|small|medium)\b/i.test(before) ||
-          container.test(after.slice(unit.length + closing[0].length))) continue;
+        const prefix = before.trim().slice(0, -1).trim();
+        const suffix = after.slice(unit.length + closing[0].length);
+        const single = line.slice(0, end).trim() === '1';
+        if (packageName.exec(prefix)?.[0] === prefix || (single && singleItem.exec(prefix)?.[0] === prefix)) continue;
+        if (/^(?:large|small|medium)?$/i.test(prefix) && (packageName.test(suffix) || (single && singleItem.test(suffix)))) continue;
         return unchanged;
       }
-    } else if (/(?:\bplus|\band|\bor|\bdivided into|\+)\s*$/i.test(before)) {
+    } else if (/\bdivided into\s*$/i.test(before)) {
       if (!unit) return unchanged;
     } else {
       return unchanged;

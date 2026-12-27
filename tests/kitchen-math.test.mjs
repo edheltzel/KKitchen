@@ -24,6 +24,16 @@ test('adjust the amount and equivalent weights, not preparation, pan sizes or pa
   assert.equal(scaledIngredient('Salt to taste', 2), 'Salt to taste');
 });
 
+test('ambiguous totals and secondary ingredients never produce partially scaled amounts', () => {
+  for (const line of [
+    '2 large eggs (100g)', '2 sticks (1 cup) butter', '2 sticks butter (1 cup)',
+    '1 cup diced ham plus 2 slices bacon', '1 tbsp garlic and 1 inch ginger',
+    '1 cup sliced ham + 2 slices bacon', '1 tbsp garlic or 1 inch ginger',
+  ]) {
+    assert.equal(scaledIngredient(line, 2), `${line} (not adjusted)`);
+  }
+});
+
 test('scale all measurements together or flag the original line', () => {
   assert.equal(scaledIngredient('1 cup plus 2 tbsp flour', 2), '2 cup plus 4 tbsp flour');
   assert.equal(scaledIngredient('2tbsp sugar', 2), '4tbsp sugar');
