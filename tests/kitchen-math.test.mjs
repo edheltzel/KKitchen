@@ -35,6 +35,7 @@ test('dimensions, package sizes and preparation alternatives stay fixed', () => 
 
 test('ambiguous totals and secondary ingredients never produce partially scaled amounts', () => {
   for (const line of [
+    '2 tbsp soy sauce, 1-inch piece ginger',
     '2 large eggs (100g)', '2 sticks (1 cup) butter', '2 sticks butter (1 cup)',
     '1 cup diced ham plus 2 slices bacon', '1 tbsp garlic and 1 inch ginger',
     '1 cup sliced ham + 2 slices bacon', '1 tbsp garlic or 1 inch ginger',

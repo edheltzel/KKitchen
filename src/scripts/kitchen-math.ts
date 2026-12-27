@@ -54,8 +54,8 @@ export function scaledIngredient(line: string, ratio: number): string {
       continue;
     } else if (/(?:\bplus|\band|\bor|\+)\s*$/i.test(before)) {
       if (!unit) return unchanged;
-    } else if (/^-inch\b/i.test(after) || /^\s+inch(?:es)?\s+(?:thick|wide|long|deep)\b/i.test(after) ||
-      (/^\s+inch(?:es)?\b/i.test(after) && (preparation.test(before) || /\(\s*$/.test(before)))) {
+    } else if (/^[-\s]+inch(?:es)?\b/i.test(after) &&
+      (!before.trim() || preparation.test(before) || /\(\s*$/.test(before) || /^[-\s]+inch(?:es)?\s+(?:thick|wide|long|deep)\b/i.test(after))) {
       continue;
     } else if (/\(\s*$/.test(before)) {
       if (!unit) return unchanged;
